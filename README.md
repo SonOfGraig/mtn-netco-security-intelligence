@@ -23,6 +23,8 @@ Infrastructure & Alarms · Fuel Intelligence · Power & Environment
 **Intelligence** — Risk & Prediction · GIS Mapping · Reports & Analytics
 
 ### Interactive features (built on top of the base prototype)
+- **Light & dark themes** — toggle from the top bar; choice is remembered. Desktop-optimised layout.
+- **Sign out & Close tab** — pinned at the bottom of the sidebar.
 - **Guided tours** — every page has a **Page guide** button (top-right) that runs a plain-language,
   spotlight walkthrough explaining each section. The tour launches automatically the first time you
   visit a page, so non-technical users can understand the system without training.
