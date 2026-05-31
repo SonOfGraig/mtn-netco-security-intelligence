@@ -9,3 +9,6 @@ desktop.ini
 # Local notes / scratch
 /scratch/
 *.log
+
+# Claude Code local tooling
+.claude/
