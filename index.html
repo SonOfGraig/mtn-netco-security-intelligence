@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTN/Netco · Secure Operator Sign-In</title>
+<style>
+/* ========================================================================
+   THEME TOKENS — light & dark. Toggle flips data-theme on <html>.
+   ======================================================================== */
+:root{
+  --mtn:#ffcb05; --mtn-ink:#1a1400;
+  --ok:#2ecc71; --warn:#ff9f1c; --crit:#ff3b3b; --info:#38bdf8;
+  --mono:ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Consolas,monospace;
+  --sans:"Helvetica Neue","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  --r:12px;
+}
+/* DARK (default) */
+:root[data-theme="dark"]{
+  --bg:#080b10; --bg2:#0c1118; --panel:#11161f; --field:#0c111a; --field-foc:#0f1726;
+  --line:#222c3a; --line2:#2c3a4d; --txt:#dbe3ee; --muted:#7a8a9e; --dim:#4d5b6e;
+  --hero1:#0a0f17; --hero2:#0f1622; --hero-glow:rgba(255,203,5,.10);
+  --radar:rgba(255,203,5,.16); --grid:rgba(120,140,170,.07);
+  --shadow:0 24px 70px rgba(0,0,0,.55); --mtn-txt:#ffcb05;
+  --toggle-bg:#0e1620;
+}
+/* LIGHT */
+:root[data-theme="light"]{
+  --bg:#eef1f6; --bg2:#e6eaf1; --panel:#ffffff; --field:#f1f4f9; --field-foc:#ffffff;
+  --line:#dce1eb; --line2:#c7cfdc; --txt:#16202e; --muted:#5d6b7e; --dim:#9aa6b6;
+  --hero1:#11203a; --hero2:#0c1830; --hero-glow:rgba(255,203,5,.16);
+  --radar:rgba(255,203,5,.22); --grid:rgba(180,200,230,.10);
+  --shadow:0 24px 60px rgba(40,55,85,.18); --mtn-txt:#c79400;
+  --toggle-bg:#eef1f6;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans); color:var(--txt); background:var(--bg);
+  min-height:100vh; overflow:hidden;
+  transition:background .35s ease,color .35s ease;
+}
+.mono{font-family:var(--mono)}
+::selection{background:var(--mtn);color:#000}
+
+/* ===================== SHELL ===================== */
+.shell{
+  width:100vw; height:100vh; display:grid;
+  grid-template-columns:1fr 1fr; background:var(--panel);
+  overflow:hidden; position:relative;
+  transition:background .35s,border-color .35s;
+  animation:rise .55s ease;
+}
+@keyframes rise{from{opacity:0}}
+
+/* ===================== HERO (left) ===================== */
+.hero{
+  position:relative; padding:clamp(34px,5vw,72px) clamp(34px,5vw,80px); color:#e7edf6; overflow:hidden;
+  background:
+    radial-gradient(circle at 78% 18%,var(--hero-glow),transparent 45%),
+    linear-gradient(160deg,var(--hero1),var(--hero2));
+  display:flex; flex-direction:column;
+  transition:background .35s;
+}
+.hero::after{ /* dot grid texture */
+  content:""; position:absolute; inset:0;
+  background-image:radial-gradient(var(--grid) 1px,transparent 1px);
+  background-size:22px 22px; opacity:.9; pointer-events:none;
+}
+.hero > *{position:relative;z-index:2}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:44px;height:44px;background:var(--mtn);border-radius:10px;display:grid;place-items:center;
+  font-weight:800;color:#000;font-size:13px;letter-spacing:-.5px;box-shadow:0 0 22px rgba(255,203,5,.4)}
+.brand b{font-size:15px;letter-spacing:.05em;display:block}
+.brand span{font-size:9.5px;color:#8fa0b6;letter-spacing:.22em;text-transform:uppercase}
+
+.herobody{margin-top:auto;margin-bottom:auto;max-width:480px;width:100%}
+.kicker{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--mtn);margin-bottom:14px;
+  display:flex;align-items:center;gap:9px}
+.kicker::before{content:"";width:26px;height:1px;background:var(--mtn)}
+.hero h1{font-size:clamp(30px,3.4vw,42px);line-height:1.1;font-weight:800;letter-spacing:-.015em;max-width:13ch}
+.hero p{margin-top:15px;font-size:clamp(12.5px,1vw,14px);line-height:1.7;color:#9fb0c6;max-width:40ch}
+
+/* radar */
+.radar{position:absolute;right:-90px;top:50%;transform:translateY(-50%);
+  width:clamp(340px,30vw,460px);height:clamp(340px,30vw,460px);border-radius:50%;opacity:.9;
+  background:
+    repeating-radial-gradient(circle,transparent 0 38px,var(--radar) 38px 39px);
+  -webkit-mask:radial-gradient(circle,#000 70%,transparent 72%);
+          mask:radial-gradient(circle,#000 70%,transparent 72%);}
+.radar::before{content:"";position:absolute;inset:0;border-radius:50%;
+  background:conic-gradient(from 0deg,transparent 0 300deg,var(--radar) 360deg);
+  animation:sweep 4s linear infinite;}
+.radar::after{content:"";position:absolute;left:50%;top:0;bottom:50%;width:1px;
+  background:linear-gradient(var(--mtn),transparent);transform-origin:bottom;
+  animation:sweep 4s linear infinite;}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.blip{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--crit);
+  box-shadow:0 0 10px var(--crit);animation:blink 1.6s infinite}
+.blip.g{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.blip.y{background:var(--warn);box-shadow:0 0 10px var(--warn)}
+@keyframes blink{50%{opacity:.25}}
+
+/* status stack */
+.status{margin-top:22px;display:flex;flex-direction:column;gap:8px;max-width:300px}
+.srow{display:flex;align-items:center;gap:10px;font-size:11px;color:#aebccf;
+  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);
+  border-radius:8px;padding:7px 11px}
+.srow .sd{width:7px;height:7px;border-radius:50%}
+.srow b{font-family:var(--mono);font-size:10px;color:#cdd9e8}
+.srow .st{margin-left:auto;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase}
+.sd.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)} .ok-t{color:var(--ok)}
+.sd.warn{background:var(--warn);box-shadow:0 0 8px var(--warn)} .warn-t{color:var(--warn)}
+
+.classify{margin-top:18px;font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:#6f8197;
+  display:flex;align-items:center;gap:8px}
+.classify .lock{color:var(--mtn)}
+
+/* ===================== FORM (right) ===================== */
+.panel{padding:clamp(28px,3vw,48px) clamp(28px,4vw,64px);display:flex;flex-direction:column;position:relative;background:var(--panel);
+  transition:background .35s}
+.toprow{display:flex;align-items:center;justify-content:space-between;margin-bottom:auto}
+.envtag{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--muted);
+  border:1px solid var(--line);border-radius:20px;padding:4px 11px;text-transform:uppercase}
+
+/* theme toggle */
+.tgl{display:flex;align-items:center;gap:0;background:var(--toggle-bg);border:1px solid var(--line2);
+  border-radius:20px;padding:3px;cursor:pointer}
+.tgl button{border:none;background:none;cursor:pointer;width:30px;height:24px;border-radius:16px;
+  display:grid;place-items:center;color:var(--muted);font-size:13px;transition:.2s}
+.tgl button.on{background:var(--mtn);color:#000}
+
+.formwrap{margin:auto 0;max-width:368px;width:100%}
+.welcome{font-size:26px;font-weight:800;letter-spacing:-.015em}
+.welcome small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:6px;letter-spacing:0}
+
+.field{margin-top:16px;position:relative}
+.field label{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
+  margin-bottom:6px;font-weight:600}
+.inp{position:relative}
+.inp input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:9px;
+  color:var(--txt);font-family:var(--sans);font-size:13.5px;padding:12px 38px 12px 38px;outline:none;
+  transition:.18s}
+.inp input::placeholder{color:var(--dim)}
+.inp input:focus{border-color:var(--mtn);background:var(--field-foc);
+  box-shadow:0 0 0 3px rgba(255,203,5,.12)}
+.inp .ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:14px;pointer-events:none}
+.inp .eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);
+  background:none;border:none;cursor:pointer;font-size:14px;padding:4px}
+.inp .eye:hover{color:var(--txt)}
+.field.err input{border-color:var(--crit);animation:shake .3s}
+.field .msg{font-size:10.5px;color:var(--crit);margin-top:5px;min-height:0;display:none}
+.field.err .msg{display:block}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+
+.row{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:11.5px}
+.chk{display:flex;align-items:center;gap:8px;color:var(--muted);cursor:pointer;user-select:none}
+.chk input{appearance:none;width:16px;height:16px;border:1px solid var(--line2);border-radius:4px;
+  cursor:pointer;position:relative;background:var(--field);transition:.15s}
+.chk input:checked{background:var(--mtn);border-color:var(--mtn)}
+.chk input:checked::after{content:"";position:absolute;left:5px;top:1.5px;width:4px;height:8px;
+  border:solid #000;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.link{color:var(--mtn-txt);text-decoration:none;font-weight:600}
+.link:hover{text-decoration:underline}
+
+.btn{width:100%;border:none;border-radius:9px;font-family:var(--sans);font-weight:700;font-size:13.5px;
+  padding:13px;cursor:pointer;transition:.18s;display:flex;align-items:center;justify-content:center;gap:9px}
+.btn.pri{background:var(--mtn);color:#1a1400;margin-top:20px;box-shadow:0 6px 20px rgba(255,203,5,.22)}
+.btn.pri:hover{background:#ffd633;transform:translateY(-1px)}
+.btn.pri:active{transform:translateY(0)}
+.btn.pri:disabled{opacity:.7;cursor:wait;transform:none}
+.btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--txt);margin-top:11px}
+.btn.ghost:hover{border-color:var(--mtn);color:var(--mtn-txt)}
+.spin{width:15px;height:15px;border:2px solid rgba(0,0,0,.25);border-top-color:#1a1400;border-radius:50%;
+  animation:spin .7s linear infinite;display:none}
+.btn.pri.loading .spin{display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.divider{display:flex;align-items:center;gap:12px;margin:18px 0 4px;color:var(--dim);font-size:10px;
+  letter-spacing:.14em;text-transform:uppercase}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* OTP step */
+.step{display:none;animation:fadein .35s}
+.step.on{display:block}
+@keyframes fadein{from{opacity:0;transform:translateX(10px)}}
+.otp{display:flex;gap:9px;margin-top:8px}
+.otp input{width:100%;aspect-ratio:1;text-align:center;font-family:var(--mono);font-size:20px;font-weight:600;
+  background:var(--field);border:1px solid var(--line);border-radius:9px;color:var(--txt);outline:none;transition:.15s}
+.otp input:focus{border-color:var(--mtn);box-shadow:0 0 0 3px rgba(255,203,5,.12)}
+.backlink{background:none;border:none;color:var(--muted);font-size:11.5px;cursor:pointer;margin-top:16px;
+  display:flex;align-items:center;gap:6px;font-family:var(--sans)}
+.backlink:hover{color:var(--txt)}
+.resend{font-size:11px;color:var(--muted);margin-top:10px;text-align:center}
+
+/* success */
+.success{display:none;text-align:center;padding:10px 0}
+.success.on{display:block;animation:fadein .4s}
+.checkmark{width:64px;height:64px;border-radius:50%;background:rgba(46,204,113,.14);
+  display:grid;place-items:center;margin:0 auto 16px;border:1.5px solid var(--ok)}
+.checkmark svg{width:30px;height:30px;stroke:var(--ok);stroke-width:3;fill:none;
+  stroke-dasharray:30;stroke-dashoffset:30;animation:draw .5s .15s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.success h2{font-size:20px;font-weight:800}
+.success p{color:var(--muted);font-size:12.5px;margin-top:6px}
+.success .who{margin-top:16px;font-family:var(--mono);font-size:11px;color:var(--txt);
+  background:var(--field);border:1px solid var(--line);border-radius:9px;padding:11px;display:inline-block}
+.loadbar{height:4px;background:var(--field);border-radius:4px;overflow:hidden;margin-top:18px}
+.loadbar i{display:block;height:100%;width:0;background:var(--mtn);animation:fill 1.6s ease forwards}
+@keyframes fill{to{width:100%}}
+
+/* notice + footer */
+.notice{margin-top:auto;background:var(--field);border:1px solid var(--line);border-left:3px solid var(--warn);
+  border-radius:8px;padding:9px 11px;font-size:10.5px;color:var(--muted);line-height:1.5;display:flex;gap:9px}
+.notice .ni{color:var(--warn);font-size:13px}
+.foot{margin-top:12px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;
+  color:var(--dim);letter-spacing:.06em}
+
+@media(max-width:760px){
+  body{overflow:auto}
+  .shell{grid-template-columns:1fr;width:100vw;height:auto;min-height:100vh}
+  .hero{padding:30px 26px;min-height:46vh}
+  .radar{display:none}
+  .panel{padding:30px 24px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="brand">
+      <div class="logo">MTN</div>
+      <div><b>SECURITY INTELLIGENCE</b><span>Netco · SOC Command</span></div>
+    </div>
+
+    <div class="radar">
+      <span class="blip"   style="left:62%;top:30%"></span>
+      <span class="blip g" style="left:38%;top:58%"></span>
+      <span class="blip y" style="left:55%;top:70%"></span>
+      <span class="blip g" style="left:30%;top:38%"></span>
+    </div>
+
+    <div class="herobody">
+      <div class="kicker">Authorised Access</div>
+      <h1>Unified infrastructure protection command.</h1>
+      <p>Physical security, network monitoring, armed response, investigations and predictive
+         intelligence across the MTN / Netco estate — in one operations console.</p>
+
+      <div class="status">
+        <div class="srow"><span class="sd ok"></span><b>Network Monitoring</b><span class="st ok-t">Operational</span></div>
+        <div class="srow"><span class="sd ok"></span><b>Response Integration</b><span class="st ok-t">Operational</span></div>
+        <div class="srow"><span class="sd warn"></span><b>Threat Engine</b><span class="st warn-t">Degraded</span></div>
+        <div class="srow"><span class="sd ok"></span><b>GIS Services</b><span class="st ok-t">Operational</span></div>
+      </div>
+    </div>
+
+    <div class="classify"><span class="lock"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span> MTN INTERNAL · AUTHORISED PERSONNEL ONLY</div>
+  </section>
+
+  <!-- ============ FORM PANEL ============ -->
+  <section class="panel">
+    <div class="toprow">
+      <span class="envtag">● Production · ZA-Central</span>
+      <div class="tgl" title="Toggle theme">
+        <button id="tDark" class="on" onclick="setTheme('dark')" aria-label="Dark mode"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+        <button id="tLight" onclick="setTheme('light')" aria-label="Light mode"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      </div>
+    </div>
+
+    <div class="formwrap">
+      <!-- STEP 1: credentials -->
+      <div class="step on" id="step1">
+        <div class="welcome">Operator Sign-In<small>Authenticate to access the command console</small></div>
+
+        <div class="field" id="fId">
+          <label>Operator ID</label>
+          <div class="inp">
+            <span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+            <input id="opid" type="text" placeholder="e.g. s.nkosi@mtn.co.za" autocomplete="username">
+          </div>
+          <div class="msg">Enter your operator ID</div>
+        </div>
+
+        <div class="field" id="fPw">
+          <label>Password</label>
+          <div class="inp">
+            <span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="M11.4 11.6 21 2"/><path d="m16.5 6.5 3 3"/></svg></span>
+            <input id="pw" type="password" placeholder="••••••••••••" autocomplete="current-password">
+            <button class="eye" onclick="togglePw()" type="button" id="eye"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          </div>
+          <div class="msg">Enter your password</div>
+        </div>
+
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="remember"> Trust this device for 12h</label>
+          <a class="link" href="#" onclick="return false">Reset access</a>
+        </div>
+
+        <button class="btn pri" id="signin" onclick="doCredentials()">
+          <span class="spin"></span><span class="lbl">Continue</span>
+        </button>
+
+        <div class="divider">or</div>
+        <button class="btn ghost" onclick="ssoDemo()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:7px"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>Sign in with MTN SSO (Okta)</button>
+      </div>
+
+      <!-- STEP 2: 2FA -->
+      <div class="step" id="step2">
+        <div class="welcome">Two-Factor Verification
+          <small>Enter the 6-digit code from your authenticator app</small></div>
+        <div class="field" id="fOtp" style="margin-top:20px">
+          <label>Authenticator Code</label>
+          <div class="otp" id="otp">
+            <input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric">
+            <input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric">
+            <input maxlength="1" inputmode="numeric"><input maxlength="1" inputmode="numeric">
+          </div>
+          <div class="msg">Enter all 6 digits</div>
+        </div>
+        <button class="btn pri" id="verify" onclick="doVerify()">
+          <span class="spin"></span><span class="lbl">Verify &amp; Sign In</span>
+        </button>
+        <div class="resend">Didn't get a code? <a class="link" href="#" onclick="return false">Resend</a> · <span class="mono" id="countdown">28s</span></div>
+        <button class="backlink" onclick="backToStep1()">← Back to credentials</button>
+      </div>
+
+      <!-- SUCCESS -->
+      <div class="success" id="success">
+        <div class="checkmark"><svg viewBox="0 0 24 24"><polyline points="5,13 10,18 19,6"/></svg></div>
+        <h2>Access Granted</h2>
+        <p>Authentication successful — launching command console</p>
+        <div class="who" id="whoami">SECURITY INTELLIGENCE MANAGER · FULL ACCESS</div>
+        <div class="loadbar"><i></i></div>
+      </div>
+    </div>
+
+    <div class="notice" id="notice">
+      <span class="ni"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+      <span>This is a restricted MTN system. All access is logged and monitored. Unauthorised use is
+        prohibited and may result in disciplinary action and prosecution.</span>
+    </div>
+    <div class="foot">
+      <span>v2.4.1 · build 20260530</span>
+      <span>SOC SUPPORT · ext 8800</span>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ---------------- THEME ---------------- */
+function setTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  document.getElementById('tDark').classList.toggle('on',t==='dark');
+  document.getElementById('tLight').classList.toggle('on',t==='light');
+}
+// honour OS preference on first load (no storage used)
+if(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches){ setTheme('light'); }
+
+/* ---------------- PASSWORD VISIBILITY ---------------- */
+function togglePw(){
+  const i=document.getElementById('pw');
+  i.type = i.type==='password' ? 'text' : 'password';
+  document.getElementById('eye').style.opacity = i.type==='text' ? 1 : .7;
+}
+
+/* ---------------- STEP 1: CREDENTIALS ---------------- */
+function doCredentials(){
+  const id=document.getElementById('opid'), pw=document.getElementById('pw');
+  let ok=true;
+  if(!id.value.trim()){ document.getElementById('fId').classList.add('err'); ok=false; }
+  if(!pw.value.trim()){ document.getElementById('fPw').classList.add('err'); ok=false; }
+  if(!ok) return;
+  const btn=document.getElementById('signin');
+  btn.classList.add('loading'); btn.disabled=true; btn.querySelector('.lbl').textContent='Verifying…';
+  setTimeout(()=>{
+    btn.classList.remove('loading'); btn.disabled=false; btn.querySelector('.lbl').textContent='Continue';
+    document.getElementById('step1').classList.remove('on');
+    document.getElementById('step2').classList.add('on');
+    document.querySelector('#otp input').focus();
+    startCountdown();
+  },1100);
+}
+['opid','pw'].forEach(idn=>{
+  const el=document.getElementById(idn);
+  el.addEventListener('input',()=>el.closest('.field').classList.remove('err'));
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter') doCredentials(); });
+});
+
+/* ---------------- OTP HANDLING ---------------- */
+const otpInputs=[...document.querySelectorAll('#otp input')];
+otpInputs.forEach((inp,i)=>{
+  inp.addEventListener('input',()=>{
+    inp.value=inp.value.replace(/\D/g,'');
+    document.getElementById('fOtp').classList.remove('err');
+    if(inp.value && i<5) otpInputs[i+1].focus();
+  });
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='Backspace' && !inp.value && i>0) otpInputs[i-1].focus();
+    if(e.key==='Enter') doVerify();
+  });
+  inp.addEventListener('paste',e=>{
+    const d=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);
+    if(d){ e.preventDefault(); d.split('').forEach((c,k)=>{ if(otpInputs[k]) otpInputs[k].value=c; });
+      otpInputs[Math.min(d.length,5)].focus(); }
+  });
+});
+
+/* ---------------- STEP 2: VERIFY ---------------- */
+function doVerify(){
+  const code=otpInputs.map(i=>i.value).join('');
+  if(code.length<6){ document.getElementById('fOtp').classList.add('err'); return; }
+  const btn=document.getElementById('verify');
+  btn.classList.add('loading'); btn.disabled=true; btn.querySelector('.lbl').textContent='Authenticating…';
+  setTimeout(()=>{
+    document.getElementById('step2').classList.remove('on');
+    document.getElementById('success').classList.add('on');
+    document.getElementById('notice').style.display='none';
+    // launch into the console once the progress bar fills
+    setTimeout(()=>{ window.location.href='dashboard.html?role='+encodeURIComponent('Security Intelligence Manager'); },1700);
+  },1100);
+}
+function backToStep1(){
+  document.getElementById('step2').classList.remove('on');
+  document.getElementById('step1').classList.add('on');
+  otpInputs.forEach(i=>i.value='');
+}
+function ssoDemo(){
+  const id=document.getElementById('opid');
+  if(!id.value) id.value='operator@mtn.co.za';
+  document.getElementById('pw').value='sso-federated';
+  doCredentials();
+}
+
+/* ---------------- COUNTDOWN ---------------- */
+function startCountdown(){
+  let s=28; const el=document.getElementById('countdown');
+  clearInterval(window._cd);
+  window._cd=setInterval(()=>{ s--; el.textContent=s+'s'; if(s<=0){ clearInterval(window._cd); el.textContent='expired'; } },1000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTN/Netco · Security Intelligence Dashboard</title>
+<style>
+:root{
+  --bg:#080b10; --bg2:#0c1118; --panel:#11161f; --panel2:#151c27;
+  --line:#222c3a; --line2:#2c3a4d;
+  --txt:#c9d4e1; --muted:#73849a; --dim:#4d5b6e;
+  --mtn:#ffcb05; --mtn-d:#caa204;
+  --ok:#2ecc71; --warn:#ff9f1c; --crit:#ff3b3b; --off:#566175; --maint:#3b82f6; --info:#38bdf8;
+  --mono:ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Consolas,monospace;
+  --sans:"Helvetica Neue","Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--sans); background:var(--bg); color:var(--txt);
+  font-size:13px; overflow:hidden;
+  background-image:
+    radial-gradient(circle at 15% 0%,rgba(255,203,5,.04),transparent 40%),
+    radial-gradient(circle at 90% 100%,rgba(59,130,246,.05),transparent 45%);
+}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--dim)}
+.mono{font-family:var(--mono)}
+.up{text-transform:uppercase;letter-spacing:.08em}
+
+/* ===== LAYOUT ===== */
+#app{display:grid;grid-template-rows:52px 1fr;height:100vh}
+#topbar{
+  display:flex;align-items:center;gap:0;background:linear-gradient(180deg,#0e141d,#0a0f16);
+  border-bottom:1px solid var(--line);padding:0 14px;z-index:50;position:relative;
+}
+.brand{display:flex;align-items:center;gap:11px;padding-right:16px;border-right:1px solid var(--line)}
+.logo{width:34px;height:34px;background:var(--mtn);border-radius:7px;display:grid;place-items:center;
+  font-weight:800;color:#000;font-size:11px;letter-spacing:-.5px;box-shadow:0 0 14px rgba(255,203,5,.35)}
+.brand b{font-size:13px;letter-spacing:.04em}
+.brand span{display:block;font-size:9.5px;color:var(--muted);letter-spacing:.16em;margin-top:1px}
+
+.topstats{display:flex;gap:0;margin-left:6px;height:100%}
+.tstat{display:flex;flex-direction:column;justify-content:center;padding:0 15px;border-right:1px solid var(--line);min-width:96px}
+.tstat .lbl{font-size:8.5px;color:var(--muted);letter-spacing:.13em;text-transform:uppercase;margin-bottom:2px}
+.tstat .val{font-family:var(--mono);font-size:16px;font-weight:600;line-height:1}
+.tstat .val small{font-size:9px;color:var(--muted);font-weight:400}
+.tstat.pulse .val{color:var(--crit)}
+.dotline{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.blink{animation:blink 1.1s steps(2,start) infinite}
+@keyframes blink{50%{opacity:.25}}
+
+.topright{margin-left:auto;display:flex;align-items:center;gap:14px}
+.clock{font-family:var(--mono);font-size:13px;color:var(--txt);text-align:right;line-height:1.15}
+.clock small{display:block;font-size:9px;color:var(--muted);letter-spacing:.12em}
+.roleswitch{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line2);
+  border-radius:6px;padding:5px 9px}
+.roleswitch .ava{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--mtn),#b88d00);
+  display:grid;place-items:center;font-weight:700;color:#000;font-size:11px}
+.roleswitch select{background:transparent;border:none;color:var(--txt);font-family:var(--sans);
+  font-size:12px;font-weight:600;outline:none;cursor:pointer}
+.roleswitch select option{background:#11161f;color:var(--txt)}
+.roleswitch .rl{font-size:8.5px;color:var(--mtn);letter-spacing:.1em;text-transform:uppercase}
+
+#body{display:grid;grid-template-columns:208px 1fr 290px;overflow:hidden}
+
+/* ===== LEFT NAV ===== */
+#nav{background:var(--bg2);border-right:1px solid var(--line);overflow-y:auto;padding:10px 0}
+.navsec{font-size:9px;color:var(--dim);letter-spacing:.18em;text-transform:uppercase;padding:14px 18px 6px}
+.navitem{display:flex;align-items:center;gap:11px;padding:9px 18px;cursor:pointer;color:var(--muted);
+  font-size:12.5px;border-left:2px solid transparent;transition:.12s;position:relative}
+.navitem:hover{background:#131a24;color:var(--txt)}
+.navitem.active{background:linear-gradient(90deg,rgba(255,203,5,.1),transparent);color:#fff;border-left-color:var(--mtn)}
+.navitem.active .ic{color:var(--mtn)}
+.navitem .ic{width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim)}
+.navitem .badge{margin-left:auto;background:var(--crit);color:#fff;font-size:9px;font-weight:700;
+  font-family:var(--mono);padding:1px 5px;border-radius:8px;min-width:17px;text-align:center}
+.navitem.locked{opacity:.34;cursor:not-allowed;pointer-events:none}
+.lockic{margin-left:auto;color:var(--dim);display:inline-flex;align-items:center}
+svg{vertical-align:middle}
+.cardhead h3{display:inline-flex;align-items:center;gap:7px}
+.kpi .kicn{position:absolute;top:11px;right:11px;color:var(--accent);opacity:.45}
+.kd svg{vertical-align:-1px} .btn svg{vertical-align:-2px;margin-right:3px}
+.exec-summary{display:flex;gap:12px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);
+  border-left:3px solid var(--mtn);border-radius:9px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;line-height:1.5}
+.exec-summary .es-dot{width:9px;height:9px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.exec-summary b{color:#fff}
+.fin-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fin{display:flex;flex-direction:column}
+.fin .fl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.fin .fv{font-family:var(--mono);font-size:20px;font-weight:700;margin-top:3px;display:flex;align-items:center;gap:4px}
+
+/* ===== MAIN ===== */
+#main{overflow-y:auto;padding:18px 20px 40px;position:relative}
+.pagehead{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:16px;
+  border-bottom:1px solid var(--line);padding-bottom:12px}
+.pagehead h1{font-size:19px;font-weight:700;letter-spacing:.01em}
+.pagehead .sub{font-size:11px;color:var(--muted);margin-top:3px}
+.pagehead .tag{font-size:9px;color:var(--mtn);letter-spacing:.16em;text-transform:uppercase;
+  border:1px solid var(--mtn-d);padding:2px 7px;border-radius:4px}
+
+/* grid + cards */
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)} .g6{grid-template-columns:repeat(6,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:14px}
+.card.np{padding:0;overflow:hidden}
+.cardhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+.cardhead h3{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.cardhead .x{font-size:10px;color:var(--dim);font-family:var(--mono)}
+.span2{grid-column:span 2} .span3{grid-column:span 3} .span4{grid-column:span 4}
+
+/* KPI tile */
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:13px 14px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,var(--mtn))}
+.kpi .kl{font-size:9.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;line-height:1.3}
+.kpi .kv{font-family:var(--mono);font-size:27px;font-weight:600;margin:6px 0 2px;line-height:1}
+.kpi .kd{font-size:10px;display:flex;align-items:center;gap:5px}
+.kpi .kd .arrow{font-family:var(--mono)}
+.trend-up{color:var(--crit)} .trend-down{color:var(--ok)} .trend-flat{color:var(--muted)}
+.spark{margin-top:8px}
+
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;
+  font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+td{padding:9px 10px;border-bottom:1px solid #1a222e;font-family:var(--mono);font-size:11.5px}
+tr{cursor:default}
+tr.click{cursor:pointer}
+tr.click:hover td{background:#161e2a}
+.tbwrap{max-height:340px;overflow-y:auto}
+
+/* pills + status */
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-family:var(--sans);font-weight:600;
+  padding:2px 8px;border-radius:20px;letter-spacing:.02em;white-space:nowrap}
+.pill .pd{width:6px;height:6px;border-radius:50%}
+.s-ok{background:rgba(46,204,113,.12);color:var(--ok)} .s-ok .pd{background:var(--ok)}
+.s-warn{background:rgba(255,159,28,.13);color:var(--warn)} .s-warn .pd{background:var(--warn)}
+.s-crit{background:rgba(255,59,59,.13);color:var(--crit)} .s-crit .pd{background:var(--crit)}
+.s-off{background:rgba(86,97,117,.18);color:#9aa7b8} .s-off .pd{background:var(--off)}
+.s-maint{background:rgba(59,130,246,.14);color:#7eb0ff} .s-maint .pd{background:var(--maint)}
+.s-info{background:rgba(56,189,248,.13);color:var(--info)} .s-info .pd{background:var(--info)}
+
+/* progress bar */
+.bar{height:6px;background:#1d2531;border-radius:4px;overflow:hidden}
+.bar > i{display:block;height:100%;border-radius:4px}
+.barlbl{display:flex;justify-content:space-between;font-size:10px;margin-bottom:4px;color:var(--muted)}
+.barlbl b{font-family:var(--mono);color:var(--txt)}
+
+/* live feed */
+.feed{max-height:430px;overflow-y:auto}
+.feeditem{display:flex;gap:10px;padding:9px 4px;border-bottom:1px solid #1a222e;animation:slidein .4s ease}
+@keyframes slidein{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.feeditem .fdot{width:8px;height:8px;border-radius:50%;margin-top:4px;flex-shrink:0}
+.feeditem .ft{font-family:var(--mono);font-size:9.5px;color:var(--muted);flex-shrink:0;width:42px}
+.feeditem .fm{flex:1;font-size:11.5px;line-height:1.4}
+.feeditem .fm b{color:#fff;font-weight:600}
+.feeditem .fs{font-size:10px;color:var(--muted);margin-top:1px}
+
+/* right panel */
+#right{background:var(--bg2);border-left:1px solid var(--line);overflow-y:auto;padding:14px 13px}
+.rsec{margin-bottom:18px}
+.rsec h4{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);
+  margin-bottom:9px;display:flex;align-items:center;justify-content:space-between}
+.rsec h4 .cnt{font-family:var(--mono);background:var(--panel);border:1px solid var(--line2);
+  border-radius:10px;padding:0 7px;font-size:10px;color:var(--mtn)}
+.alertrow{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--c,var(--warn));
+  border-radius:6px;padding:8px 10px;margin-bottom:7px;font-size:11px;cursor:pointer;transition:.12s}
+.alertrow:hover{background:var(--panel2);transform:translateX(-2px)}
+.alertrow .at{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.alertrow .at b{font-size:11px;color:#fff}
+.alertrow .at .tm{font-family:var(--mono);font-size:9px;color:var(--muted)}
+.alertrow .am{color:var(--muted);font-size:10.5px;line-height:1.35}
+.eta{display:flex;align-items:center;justify-content:space-between;background:var(--panel);
+  border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:6px}
+.eta .en{font-size:11px}.eta .en small{display:block;color:var(--muted);font-size:9px}
+.eta .ev{font-family:var(--mono);font-size:15px;font-weight:600;color:var(--mtn)}
+
+/* SVG charts */
+svg{display:block;overflow:visible}
+.axis{stroke:var(--line);stroke-width:1}
+.gridln{stroke:#1a222e;stroke-width:1}
+.axlbl{fill:var(--muted);font-size:9px;font-family:var(--mono)}
+
+/* map */
+.mapwrap{position:relative;background:radial-gradient(circle at 50% 40%,#0f1620,#0a0e14);border-radius:9px}
+.site-dot{cursor:pointer;transition:.15s}
+.site-dot:hover{filter:brightness(1.4)}
+.maplegend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:10.5px;color:var(--muted)}
+.maplegend span{display:flex;align-items:center;gap:6px}
+.maplegend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+/* misc */
+.btn{background:var(--panel);border:1px solid var(--line2);color:var(--txt);font-family:var(--sans);
+  font-size:11px;font-weight:600;padding:6px 12px;border-radius:6px;cursor:pointer;transition:.12s}
+.btn:hover{border-color:var(--mtn-d);color:#fff}
+.btn.pri{background:var(--mtn);color:#000;border-color:var(--mtn)}
+.btn.pri:hover{background:#ffd633}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.legendlist{font-size:11px;color:var(--muted);line-height:2}
+.note{font-size:10.5px;color:var(--dim);font-style:italic}
+
+/* modal */
+#overlay{position:fixed;inset:0;background:rgba(4,7,11,.74);backdrop-filter:blur(3px);z-index:200;
+  display:none;align-items:center;justify-content:center;padding:30px}
+#overlay.on{display:flex;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.modal{background:var(--panel);border:1px solid var(--line2);border-radius:12px;width:min(640px,100%);
+  max-height:86vh;overflow-y:auto;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:pop .22s ease}
+@keyframes pop{from{transform:scale(.96) translateY(8px);opacity:0}}
+.modalhead{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;
+  border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+.modalhead h2{font-size:15px}
+.modalhead .cls{cursor:pointer;color:var(--muted);font-size:20px;line-height:1;background:none;border:none}
+.modalhead .cls:hover{color:#fff}
+.modalbody{padding:18px}
+.kvs{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:12px;margin-bottom:16px}
+.kvs dt{color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase;align-self:center}
+.kvs dd{font-family:var(--mono);color:var(--txt)}
+.tl{border-left:2px solid var(--line2);margin-left:6px;padding-left:16px}
+.tl .ev{position:relative;padding:0 0 14px}
+.tl .ev::before{content:"";position:absolute;left:-22px;top:3px;width:9px;height:9px;border-radius:50%;
+  background:var(--mtn);border:2px solid var(--panel)}
+.tl .ev .et{font-family:var(--mono);font-size:9.5px;color:var(--muted)}
+.tl .ev .ed{font-size:12px;margin-top:1px}
+
+.hidden{display:none!important}
+.report{font-size:12px;line-height:1.6}
+.report h3{color:var(--mtn);font-size:13px;margin:16px 0 6px;letter-spacing:.04em}
+.report .meta{font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:4px}
+.report table{margin:8px 0}
+.report ul{margin:6px 0 6px 18px;color:var(--txt)}
+.report li{margin:3px 0}
+.statline{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}
+.statline .si{font-family:var(--mono)}
+.statline .si b{display:block;font-size:18px;color:#fff}
+.statline .si small{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.heat-cell{stroke:var(--bg);stroke-width:2}
+.demo-banner{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(90deg,rgba(255,203,5,.14),transparent);
+  border-top:1px solid var(--mtn-d);padding:4px 16px;font-size:10px;color:var(--mtn);
+  letter-spacing:.1em;text-transform:uppercase;z-index:30;font-family:var(--mono);text-align:center}
+
+/* ===== DISPATCH / ASSIGNMENT BOARD ===== */
+.wf-strip{display:flex;gap:9px;overflow-x:auto;padding:4px 2px 10px}
+.empcard{flex:0 0 auto;min-width:160px;background:var(--panel);border:1px solid var(--line);border-radius:9px;
+  padding:9px 11px;transition:.13s;position:relative}
+.empcard.drop-ok{border-color:var(--mtn);box-shadow:0 0 0 2px rgba(255,203,5,.18);background:var(--panel2)}
+.empcard .eh{display:flex;align-items:center;gap:8px}
+.empcard .eav{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;
+  font-size:11px;color:#000;flex-shrink:0}
+.empcard .enm{font-size:12px;font-weight:600;color:#fff;line-height:1.15}
+.empcard .ek{font-size:9.5px;color:var(--muted)}
+.empcard .emeta{display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:10px;color:var(--muted)}
+.empcard .eload{font-family:var(--mono);color:var(--txt)}
+.kanban{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:start}
+.kcol{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:8px;min-height:120px;transition:.13s}
+.kcol.drop-ok{border-color:var(--mtn);background:#131a24}
+.kcol h5{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;
+  display:flex;align-items:center;justify-content:space-between;padding:2px 4px 8px}
+.kcol h5 .kc{font-family:var(--mono);background:var(--panel);border:1px solid var(--line2);border-radius:9px;padding:0 6px;color:var(--mtn)}
+.kcard{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--c,var(--warn));border-radius:7px;
+  padding:8px 9px;margin-bottom:7px;cursor:grab;transition:.12s;font-size:11px}
+.kcard:hover{background:var(--panel2);transform:translateY(-1px)}
+.kcard:active{cursor:grabbing}
+.kcard.dragging{opacity:.4}
+.kcard .kt{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px}
+.kcard .kt b{font-size:11px;color:#fff;font-family:var(--mono)}
+.kcard .kty{font-size:11px;color:var(--txt);line-height:1.3}
+.kcard .kf{display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:9.5px;color:var(--muted)}
+.kcard .kasg{display:inline-flex;align-items:center;gap:5px}
+.kcard .kasg .kav{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:8px;font-weight:700;color:#000}
+.empty-hint{font-size:10px;color:var(--dim);text-align:center;padding:14px 4px;font-style:italic}
+.boardbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.boardbar .hint{font-size:10.5px;color:var(--muted)}
+
+/* draggable KPI tiles */
+.ovtile{cursor:grab;border-radius:9px;transition:.12s}
+.ovtile:active{cursor:grabbing}
+.ovtile.dragging{opacity:.4}
+.ovtile.drop-ok{box-shadow:0 0 0 2px var(--mtn)}
+.ovtile .kpi{height:100%}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- TOP BAR -->
+  <header id="topbar">
+    <div class="brand">
+      <div class="logo">MTN</div>
+      <div><b>SECURITY INTELLIGENCE</b><span>NETCO · SOC COMMAND</span></div>
+    </div>
+    <div class="topstats" id="topstats"></div>
+    <div class="topright">
+      <div class="clock" id="clock"></div>
+      <div class="roleswitch">
+        <div class="ava" id="roleAva">SM</div>
+        <div>
+          <select id="roleSel" onchange="setRole(this.value)"></select>
+          <div class="rl" id="roleAccess"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="body">
+    <!-- LEFT NAV -->
+    <nav id="nav"></nav>
+    <!-- MAIN -->
+    <main id="main"></main>
+    <!-- RIGHT PANEL -->
+    <aside id="right"></aside>
+  </div>
+</div>
+
+<div id="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+<div class="demo-banner"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Prototype · Simulated data · No live system integrations connected</div>
+
+<script>
+/* =========================================================================
+   MTN / NETCO SECURITY INTELLIGENCE DASHBOARD — single-file prototype
+   All data is synthetic. Charts & map hand-rendered as SVG (no dependencies).
+   ========================================================================= */
+
+/* ----------------- ICON SET (inline SVG, stroke=currentColor) ----------------- */
+const ICONS={
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+ zap:'<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+ tower:'<circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/>',
+ droplet:'<path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>',
+ power:'<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>',
+ wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+ users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+ search:'<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+ alert:'<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+ map:'<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>',
+ report:'<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+ lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+ arrowUp:'<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>',
+ arrowDown:'<line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>',
+ minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
+ star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+ mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/>',
+ activity:'<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+ shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+ dollar:'<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+ target:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+ mapPin:'<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+ trendingUp:'<polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>',
+ flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+ eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+ battery:'<rect x="1" y="6" width="18" height="12" rx="2"/><line x1="23" y1="11" x2="23" y2="13"/>'
+};
+function svgIcon(name,size,fill){
+  size=size||16; const p=ICONS[name]||"";
+  const f=fill?'fill="currentColor" stroke="none"':'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" ${f}>${p}</svg>`;
+}
+
+const REGIONS = ["Gauteng","Western Cape","KwaZulu-Natal","Eastern Cape","Free State",
+  "Limpopo","Mpumalanga","North West","Northern Cape"];
+const CITIES = {
+  "Gauteng":["Johannesburg","Pretoria","Soweto","Midrand","Sandton"],
+  "Western Cape":["Cape Town","Bellville","Stellenbosch","George","Paarl"],
+  "KwaZulu-Natal":["Durban","Pietermaritzburg","Newcastle","Richards Bay","Umhlanga"],
+  "Eastern Cape":["Gqeberha","East London","Mthatha","Uitenhage","Queenstown"],
+  "Free State":["Bloemfontein","Welkom","Bethlehem","Sasolburg","Kroonstad"],
+  "Limpopo":["Polokwane","Tzaneen","Mokopane","Thohoyandou","Lephalale"],
+  "Mpumalanga":["Mbombela","Witbank","Secunda","Standerton","Ermelo"],
+  "North West":["Mahikeng","Rustenburg","Klerksdorp","Potchefstroom","Brits"],
+  "Northern Cape":["Kimberley","Upington","Springbok","Kuruman","De Aar"]
+};
+const CONTRACTORS=["Sebenza Tech CC","Vumatel Field Svc","Khanyisa Power","Ndlovu Electrical",
+  "RapidTower Pty","SiteGuard Maintenance","Ubuntu Civils","Phoenix Telecoms","Madiba Infra",
+  "Zenzele Solutions"];
+const RESPONDERS=["Response24 · Unit 7","BPC Security · Bravo","Response24 · Unit 12","SAPS Flying Squad",
+  "BPC Security · Charlie","Armed Resp · Tango 4","Response24 · Unit 3","CPF Patrol · Echo"];
+const INC_TYPES=[
+  {t:"Battery theft",sev:"crit"},{t:"Generator fuel siphoning",sev:"crit"},
+  {t:"Forced entry — site fence",sev:"warn"},{t:"Cable / copper theft",sev:"crit"},
+  {t:"Smartlock override attempt",sev:"warn"},{t:"Motion intrusion — CCTV",sev:"warn"},
+  {t:"Tower panel tampering",sev:"warn"},{t:"Power equipment vandalism",sev:"crit"},
+  {t:"Unauthorised access",sev:"warn"},{t:"Perimeter alarm trigger",sev:"info"}
+];
+
+/* ---- deterministic-ish RNG so the demo is stable per load ---- */
+let _seed=20260530;
+function rnd(){_seed=(_seed*1103515245+12345)&0x7fffffff;return _seed/0x7fffffff;}
+function pick(a){return a[Math.floor(rnd()*a.length)];}
+function ri(min,max){return Math.floor(rnd()*(max-min+1))+min;}
+function pad(n){return n<10?"0"+n:""+n;}
+
+/* ---- approximate map coordinates (viewBox 0 0 1000 760) for cities ---- */
+const CITY_XY={
+  "Johannesburg":[640,300],"Pretoria":[648,278],"Soweto":[622,305],"Midrand":[642,290],"Sandton":[648,295],
+  "Cape Town":[170,640],"Bellville":[185,632],"Stellenbosch":[200,628],"George":[330,640],"Paarl":[205,618],
+  "Durban":[760,470],"Pietermaritzburg":[730,460],"Newcastle":[690,400],"Richards Bay":[800,440],"Umhlanga":[765,462],
+  "Gqeberha":[520,650],"East London":[600,615],"Mthatha":[650,555],"Uitenhage":[510,640],"Queenstown":[585,560],
+  "Bloemfontein":[540,440],"Welkom":[560,400],"Bethlehem":[615,420],"Sasolburg":[600,355],"Kroonstad":[580,385],
+  "Polokwane":[660,180],"Tzaneen":[700,175],"Mokopane":[640,210],"Thohoyandou":[710,150],"Lephalale":[590,195],
+  "Mbombela":[730,250],"Witbank":[680,275],"Secunda":[665,300],"Standerton":[655,330],"Ermelo":[695,310],
+  "Mahikeng":[490,275],"Rustenburg":[575,265],"Klerksdorp":[540,320],"Potchefstroom":[560,330],"Brits":[600,265],
+  "Kimberley":[450,420],"Upington":[300,400],"Springbok":[170,460],"Kuruman":[400,355],"De Aar":[420,490]
+};
+
+/* ===================== BUILD SYNTHETIC FLEET ===================== */
+const SITES=[]; let sid=1000;
+for(const region of REGIONS){
+  for(const city of CITIES[region]){
+    const n=ri(1,3);
+    for(let i=0;i<n;i++){
+      const base=CITY_XY[city]||[500,400];
+      const roll=rnd();
+      let status= roll<0.6?"ok": roll<0.78?"warn": roll<0.9?"crit": roll<0.96?"maint":"off";
+      SITES.push({
+        id:"NTC-"+(sid++),
+        name:city.slice(0,3).toUpperCase()+"-"+pad(ri(1,99)),
+        region, city, status,
+        x:base[0]+ri(-14,14), y:base[1]+ri(-12,12),
+        fuel:ri(8,98), battery:ri(20,100), risk:ri(8,96),
+        type:pick(["Macro Tower","Rooftop","Transmission","Bunker","Greenfield"]),
+        power: roll<0.9?(rnd()<0.85?"Grid":"Generator"):"Down",
+        lastInc: rnd()<0.4? pick(INC_TYPES).t : null,
+        vandalism: ri(0,7)
+      });
+    }
+  }
+}
+function sitesBy(f){return SITES.filter(f);}
+const fmtStatus={ok:"Stable",warn:"At Risk",crit:"Critical",maint:"Maintenance",off:"Offline"};
+
+/* ===================== INCIDENTS ===================== */
+const INCIDENTS=[]; let inc=4400;
+for(let i=0;i<46;i++){
+  const it=pick(INC_TYPES); const site=pick(SITES);
+  const h=ri(0,11),m=ri(0,59);
+  INCIDENTS.push({
+    id:"INC-"+(inc++), type:it.t, sev:it.sev, site:site.id, siteName:site.name,
+    region:site.region, city:site.city,
+    status:pick(["Open","Open","Dispatched","On Scene","Resolved","Under Investigation"]),
+    responder:pick(RESPONDERS), eta:ri(3,28), time:pad(h)+":"+pad(m),
+    sla: rnd()<0.78
+  });
+}
+
+/* ===================== CONTRACTORS ===================== */
+const CONTRACTOR_DATA=CONTRACTORS.map((c,i)=>({
+  name:c, risk:ri(12,94), jobs:ri(40,420), incidents:ri(0,9),
+  compliance:ri(55,99), blacklisted: i===5||i===8, delays:ri(0,14),
+  rating:(rnd()*2+3).toFixed(1)
+}));
+
+/* ===================== INVESTIGATIONS ===================== */
+const FIRST=["Sipho","Thabo","Johan","Pieter","Lungelo","Bongani","Andre","Mandla","Riaan","Kagiso"];
+const LAST=["Nkosi","Dlamini","van der Merwe","Botha","Mokoena","Khumalo","Pretorius","Zulu","Naidoo","Maseko"];
+const CASES=[]; let cn=2200;
+for(let i=0;i<24;i++){
+  const r=rnd();
+  CASES.push({
+    id:"CASE-"+(cn++), suspect:pick(FIRST)+" "+pick(LAST),
+    crime:pick(["Battery theft syndicate","Copper cable theft","Fuel theft ring","Site vandalism","Equipment fencing","Tower sabotage"]),
+    region:pick(REGIONS),
+    category: r<0.3?"Convicted": r<0.45?"Parolee": r<0.6?"Bail Suspect": r<0.8?"Repeat Offender":"Under Investigation",
+    investigator:pick(FIRST)+" "+pick(LAST),
+    court: pick(["2026-06-12","2026-06-19","Pending","2026-07-03","Sentenced","2026-06-05"]),
+    progress:ri(10,100), linkedSites:ri(1,11), evidence:ri(2,18)
+  });
+}
+
+/* ===================== ON-SITE WORKFORCE ===================== */
+const EMP_KINDS=["Technician","Armed Responder","Site Guard","Investigator"];
+const SKILLS_BY_KIND={
+  "Technician":["Generator","Battery banks","Transmission","Civil works","Fibre","HVAC"],
+  "Armed Responder":["Firearm cert","Tactical","First aid","K9","Pursuit"],
+  "Site Guard":["Access control","CCTV ops","Perimeter","Patrol","Search"],
+  "Investigator":["Forensics","Case mgmt","SAPS liaison","Surveillance","Interviews"]
+};
+const SHIFTS=["06:00–18:00","18:00–06:00","08:00–17:00"];
+const EMP_STATUSES=["Available","On Job","En Route","Off Shift"];
+function empKindColor(k){return {"Technician":"#3b82f6","Armed Responder":"#ff3b3b","Site Guard":"#ffcb05","Investigator":"#a78bfa"}[k]||"#566175";}
+function empStatusCls(s){return {"Available":"ok","On Job":"warn","En Route":"info","Off Shift":"off"}[s]||"info";}
+function empInitials(n){return n.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();}
+const EMPLOYEES=[]; let eid=700;
+for(let i=0;i<22;i++){
+  const kind=pick(EMP_KINDS), region=pick(REGIONS), city=pick(CITIES[region]);
+  const base=CITY_XY[city]||[500,400], r=rnd();
+  const status= r<0.45?"Available": r<0.7?"On Job": r<0.85?"En Route":"Off Shift";
+  const pool=SKILLS_BY_KIND[kind];
+  EMPLOYEES.push({
+    id:"EMP-"+(eid++), name:pick(FIRST)+" "+pick(LAST), kind, region, city, status,
+    skills:[...new Set([pick(pool),pick(pool)])],
+    load: status==="Available"?0:ri(1,4), shift:pick(SHIFTS),
+    checkedIn: status!=="Off Shift", rating:(rnd()*1.6+3.3).toFixed(1),
+    x:base[0]+ri(-12,12), y:base[1]+ri(-10,10)
+  });
+}
+function empById(id){return EMPLOYEES.find(e=>e.id===id);}
+
+/* ===================== PERSISTENCE (localStorage) ===================== */
+const STORE_KEY="mtnsi.v1";
+let STORE={assignments:{}, overviewOrder:null, caseEvidence:{}};
+function loadStore(){
+  try{const raw=localStorage.getItem(STORE_KEY); if(raw){STORE=Object.assign(STORE,JSON.parse(raw));}}catch(e){}
+}
+function saveStore(){
+  try{localStorage.setItem(STORE_KEY,JSON.stringify(STORE));}catch(e){}
+}
+function resetStore(){
+  STORE={assignments:{}, overviewOrder:null, caseEvidence:{}}; saveStore();
+}
+
+/* ===================== ASSIGNMENT BOARD MODEL ===================== */
+const COLUMNS=[["Unassigned","#566175"],["Assigned","#ffcb05"],["En Route","#3b82f6"],["On Scene","#ff9f1c"],["Resolved","#2ecc71"]];
+const INC_TO_COL={"Open":"Unassigned","Dispatched":"En Route","On Scene":"On Scene","Resolved":"Resolved","Under Investigation":"Assigned"};
+const WO_TYPES=["Generator service","Battery bank swap","Perimeter fence repair","Smartlock replacement",
+  "CCTV realignment","Routine site inspection","Cable re-termination","Air-con / cooling fix"];
+const BOARD=[]; const BOARD_BY={};
+INCIDENTS.filter(i=>i.status!=="Resolved").slice(0,15).forEach(i=>{
+  const it={id:i.id, kind:"incident", type:i.type, sev:i.sev, siteName:i.siteName,
+    region:i.region, time:i.time, base:INC_TO_COL[i.status]||"Unassigned"};
+  BOARD.push(it); BOARD_BY[it.id]=it;
+});
+let _woid=900;
+sitesBy(s=>s.status==="maint"||s.status==="warn").slice(0,7).forEach(s=>{
+  const it={id:"WO-"+(_woid++), kind:"workorder", type:pick(WO_TYPES), sev:"info",
+    siteName:s.name, region:s.region, siteId:s.id, time:pad(ri(6,17))+":"+pad(ri(0,59)), base:"Unassigned"};
+  BOARD.push(it); BOARD_BY[it.id]=it;
+});
+function effState(it){
+  const a=STORE.assignments[it.id];
+  return a ? {status:a.status, empId:a.empId||null} : {status:it.base, empId:null};
+}
+function unassignedCount(){return BOARD.filter(it=>effState(it).status==="Unassigned").length;}
+
+/* ===================== STATE ===================== */
+let activeIncidents=INCIDENTS.filter(i=>i.status!=="Resolved").length;
+let criticalAlarms=INCIDENTS.filter(i=>i.sev==="crit"&&i.status!=="Resolved").length;
+let dispatches=ri(8,16);
+let feedItems=[];
+let etaList=INCIDENTS.filter(i=>i.status==="Dispatched").slice(0,4).map(i=>({n:i.responder,s:i.siteName,v:i.eta}));
+let alertList=[];
+
+/* ===================== ROLES ===================== */
+const ROLES={
+  "Security Intelligence Manager":{init:"SM",access:"Full Access",
+    nav:["overview","response","dispatch","fuel","infrastructure","sites","workforce","contractors","investigations","power","risk","gis","reports"]},
+  "Regional Security Manager":{init:"RM",access:"Regional Access",
+    nav:["overview","response","dispatch","fuel","infrastructure","sites","workforce","contractors","power","risk","gis","reports"]},
+  "Investigator":{init:"IV",access:"Case Management",nav:["overview","investigations","gis"]},
+  "Response Controller":{init:"RC",access:"Alarm & Dispatch",nav:["overview","response","dispatch","infrastructure","gis"]},
+  "Site Coordinator":{init:"SC",access:"Maintenance Monitoring",nav:["overview","sites","workforce","gis"]},
+  "Executive":{init:"EX",access:"Analytics & Reports",nav:["overview","risk","reports"]},
+  "Contractor":{init:"CO",access:"Work-Order Access",nav:["sites"]}
+};
+let currentRole="Security Intelligence Manager";
+
+const NAV=[
+  {sec:"OPERATIONS"},
+  {k:"overview",ic:"grid",t:"Executive Overview"},
+  {k:"response",ic:"zap",t:"Response Tracking",badge:()=>etaList.length},
+  {k:"dispatch",ic:"target",t:"Dispatch & Assignment",badge:()=>unassignedCount()},
+  {k:"infrastructure",ic:"tower",t:"Infrastructure & Alarms",badge:()=>criticalAlarms},
+  {k:"fuel",ic:"droplet",t:"Fuel Intelligence"},
+  {k:"power",ic:"power",t:"Power & Environment"},
+  {sec:"OVERSIGHT"},
+  {k:"sites",ic:"wrench",t:"Site Monitoring"},
+  {k:"workforce",ic:"users",t:"Workforce"},
+  {k:"contractors",ic:"users",t:"Contractor Intel"},
+  {k:"investigations",ic:"search",t:"Investigations"},
+  {sec:"INTELLIGENCE"},
+  {k:"risk",ic:"alert",t:"Risk & Prediction"},
+  {k:"gis",ic:"map",t:"GIS Mapping"},
+  {k:"reports",ic:"report",t:"Reports & Analytics"}
+];
+let currentPage="overview";
+
+/* ===================== SVG CHART HELPERS ===================== */
+function sparkline(data,color,w=120,h=30){
+  const max=Math.max(...data),min=Math.min(...data),rg=max-min||1;
+  const pts=data.map((d,i)=>[(i/(data.length-1))*w,h-((d-min)/rg)*(h-4)-2]);
+  const path=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+  const area=path+`L${w} ${h}L0 ${h}Z`;
+  const id="g"+Math.floor(rnd()*1e6);
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${area}" fill="url(#${id})"/><path d="${path}" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+}
+function lineChart(series,labels,h=180){
+  const w=520, pl=34,pr=10,pt=12,pb=22, iw=w-pl-pr, ih=h-pt-pb;
+  let all=[]; series.forEach(s=>all=all.concat(s.data));
+  const max=Math.max(...all)*1.1,min=0,rg=max-min||1;
+  let g="";
+  for(let i=0;i<=4;i++){const y=pt+ih*(i/4);const v=Math.round(max-(rg*i/4));
+    g+=`<line class="gridln" x1="${pl}" y1="${y}" x2="${w-pr}" y2="${y}"/>
+        <text class="axlbl" x="${pl-6}" y="${y+3}" text-anchor="end">${v}</text>`;}
+  labels.forEach((l,i)=>{const x=pl+iw*(i/(labels.length-1));
+    g+=`<text class="axlbl" x="${x}" y="${h-6}" text-anchor="middle">${l}</text>`;});
+  let lines="";
+  series.forEach(s=>{
+    const pts=s.data.map((d,i)=>[pl+iw*(i/(s.data.length-1)),pt+ih-((d-min)/rg)*ih]);
+    const path=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+    lines+=`<path d="${path}" fill="none" stroke="${s.color}" stroke-width="2"/>`;
+    lines+=pts.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.4" fill="${s.color}"/>`).join("");
+  });
+  const leg=series.map(s=>`<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:10px;color:var(--muted)">
+    <i style="width:9px;height:3px;background:${s.color};display:inline-block;border-radius:2px"></i>${s.name}</span>`).join("");
+  return `<div>${leg}</div><svg viewBox="0 0 ${w} ${h}" width="100%">${g}${lines}</svg>`;
+}
+function barChart(data,labels,color,h=180){
+  const w=520,pl=34,pr=10,pt=10,pb=24,iw=w-pl-pr,ih=h-pt-pb;
+  const max=Math.max(...data)*1.15||1;
+  const bw=iw/data.length*0.62;
+  let g="";
+  for(let i=0;i<=4;i++){const y=pt+ih*(i/4);
+    g+=`<line class="gridln" x1="${pl}" y1="${y}" x2="${w-pr}" y2="${y}"/>
+        <text class="axlbl" x="${pl-6}" y="${y+3}" text-anchor="end">${Math.round(max-max*i/4)}</text>`;}
+  let bars="";
+  data.forEach((d,i)=>{const x=pl+iw*(i/data.length)+iw/data.length*0.19;
+    const bh=(d/max)*ih; const y=pt+ih-bh;
+    bars+=`<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="2" fill="${color}" opacity="${0.55+0.45*(d/max)}"/>
+           <text class="axlbl" x="${x+bw/2}" y="${h-7}" text-anchor="middle">${labels[i]}</text>`;});
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%">${g}${bars}</svg>`;
+}
+function donut(segs,size=150){
+  const cx=size/2,cy=size/2,r=size/2-12,inner=r*0.62;
+  const total=segs.reduce((a,s)=>a+s.v,0);let ang=-Math.PI/2,paths="";
+  segs.forEach(s=>{const a2=ang+(s.v/total)*Math.PI*2;
+    const x1=cx+r*Math.cos(ang),y1=cy+r*Math.sin(ang),x2=cx+r*Math.cos(a2),y2=cy+r*Math.sin(a2);
+    const xi2=cx+inner*Math.cos(a2),yi2=cy+inner*Math.sin(a2),xi1=cx+inner*Math.cos(ang),yi1=cy+inner*Math.sin(ang);
+    const large=(a2-ang)>Math.PI?1:0;
+    paths+=`<path d="M${x1} ${y1}A${r} ${r} 0 ${large} 1 ${x2} ${y2}L${xi2} ${yi2}A${inner} ${inner} 0 ${large} 0 ${xi1} ${yi1}Z" fill="${s.c}"/>`;
+    ang=a2;});
+  const leg=segs.map(s=>`<div style="display:flex;align-items:center;gap:7px;font-size:11px;margin:3px 0">
+    <i style="width:9px;height:9px;border-radius:2px;background:${s.c}"></i>
+    <span style="flex:1;color:var(--muted)">${s.l}</span><b class="mono">${s.v}</b></div>`).join("");
+  return `<div style="display:flex;align-items:center;gap:14px">
+    <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${paths}
+    <text x="${cx}" y="${cy-2}" text-anchor="middle" fill="#fff" font-size="22" font-family="var(--mono)" font-weight="600">${total}</text>
+    <text x="${cx}" y="${cy+14}" text-anchor="middle" fill="var(--muted)" font-size="8" font-family="var(--mono)" letter-spacing="1">TOTAL</text></svg>
+    <div style="flex:1">${leg}</div></div>`;
+}
+function gauge(val,label,color){
+  const cx=75,cy=78,r=58,sw=13, start=135,sweep=270;
+  const rad=d=>d*Math.PI/180;
+  const pt=d=>[cx+r*Math.cos(rad(d)),cy+r*Math.sin(rad(d))];
+  const [x0,y0]=pt(start),[xe,ye]=pt(start+sweep),[x1,y1]=pt(start+sweep*(val/100));
+  const lBg=sweep>180?1:0, lFg=(sweep*(val/100))>180?1:0;
+  return `<svg viewBox="0 0 150 150" width="150" height="150">
+    <path d="M${x0} ${y0} A${r} ${r} 0 ${lBg} 1 ${xe} ${ye}" fill="none" stroke="#1d2531" stroke-width="${sw}" stroke-linecap="round"/>
+    <path d="M${x0} ${y0} A${r} ${r} 0 ${lFg} 1 ${x1} ${y1}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="round"/>
+    <text x="${cx}" y="${cy}" text-anchor="middle" fill="#fff" font-size="32" font-family="var(--mono)" font-weight="700">${val}</text>
+    <text x="${cx}" y="${cy+20}" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="var(--mono)" letter-spacing="1.5">${label}</text>
+  </svg>`;
+}
+function heatmap(){
+  // region x day-of-week threat grid
+  const days=["M","T","W","T","F","S","S"];
+  const cell=26,gap=3,lblW=110;
+  const w=lblW+days.length*(cell+gap), h=REGIONS.length*(cell+gap)+18;
+  let g="";
+  days.forEach((d,i)=>g+=`<text class="axlbl" x="${lblW+i*(cell+gap)+cell/2}" y="12" text-anchor="middle">${d}</text>`);
+  REGIONS.forEach((reg,r)=>{
+    g+=`<text class="axlbl" x="${lblW-8}" y="${24+r*(cell+gap)+cell/2}" text-anchor="end" style="font-size:9px">${reg.length>13?reg.slice(0,12)+"…":reg}</text>`;
+    for(let c=0;c<7;c++){const v=rnd();
+      const col=v<0.35?"#1a3a2a":v<0.6?"#4a3a12":v<0.82?"#5a2418":"#7a1818";
+      const op=v<0.35?0.6:v<0.6?0.8:1;
+      g+=`<rect class="heat-cell" x="${lblW+c*(cell+gap)}" y="${18+r*(cell+gap)}" width="${cell}" height="${cell}" rx="3" fill="${col}" opacity="${op}"/>`;}
+  });
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%">${g}</svg>`;
+}
+
+/* ===================== SOUTH AFRICA MAP ===================== */
+const SA_PATH="M205,250 L270,200 L360,185 L470,170 L560,150 L640,135 L710,140 L740,170 "+
+  "L735,215 L760,250 L735,300 L760,360 L800,420 L805,460 L770,480 L730,475 L700,450 "+
+  "L660,500 L640,560 L600,615 L555,650 L500,655 L440,640 L380,650 L320,648 L255,615 "+
+  "L185,580 L150,510 L160,455 L150,400 L175,340 L205,295 Z";
+function renderMap(){
+  let dots="";
+  SITES.forEach(s=>{
+    const col={ok:"#2ecc71",warn:"#ff9f1c",crit:"#ff3b3b",maint:"#3b82f6",off:"#566175"}[s.status];
+    const r=s.status==="crit"?5.5:4;
+    const glow=s.status==="crit"?`<circle cx="${s.x}" cy="${s.y}" r="11" fill="${col}" opacity="0.16"><animate attributeName="r" values="6;14;6" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".3;0;.3" dur="2.4s" repeatCount="indefinite"/></circle>`:"";
+    dots+=`${glow}<circle class="site-dot" cx="${s.x}" cy="${s.y}" r="${r}" fill="${col}" stroke="#0a0e14" stroke-width="1" onclick="siteModal('${s.id}')"><title>${s.name} · ${s.city}</title></circle>`;
+  });
+  return `<svg viewBox="0 0 1000 760" width="100%" style="max-height:560px">
+    <defs><filter id="mglow"><feGaussianBlur stdDeviation="2"/></filter>
+    <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16202c"/><stop offset="1" stop-color="#0f1822"/></linearGradient></defs>
+    <path d="${SA_PATH}" fill="url(#land)" stroke="#2c3a4d" stroke-width="1.5"/>
+    <circle cx="640" cy="555" r="26" fill="#0a0e14" stroke="#2c3a4d" stroke-width="1.2"/>
+    <text x="640" y="558" text-anchor="middle" fill="#3d4a5c" font-size="9" font-family="var(--mono)">LES</text>
+    ${dots}
+  </svg>`;
+}
+
+/* ===================== PAGE BUILDERS ===================== */
+function kpi(label,val,sub,accent,trend,spark,icon){
+  const cls=trend>0?"trend-up":trend<0?"trend-down":"trend-flat";
+  const arr=svgIcon(trend>0?"arrowUp":trend<0?"arrowDown":"minus",11);
+  return `<div class="kpi" style="--accent:${accent}">
+    ${icon?`<span class="kicn">${svgIcon(icon,16)}</span>`:""}
+    <div class="kl">${label}</div><div class="kv">${val}</div>
+    <div class="kd ${cls}">${arr} ${sub}</div>
+    ${spark?`<div class="spark">${spark}</div>`:""}</div>`;
+}
+function statusPill(s){return `<span class="pill s-${s}"><span class="pd"></span>${fmtStatus[s]||s}</span>`;}
+function sevPill(s){const m={crit:"crit",warn:"warn",info:"info"};return `<span class="pill s-${m[s]||"info"}"><span class="pd"></span>${s.toUpperCase()}</span>`;}
+
+const PAGES={
+/* ---------- OVERVIEW ---------- */
+overview(){
+  const crit=sitesBy(s=>s.status==="crit").length;
+  const high=sitesBy(s=>s.risk>70).length;
+  const avgResp=(INCIDENTS.reduce((a,i)=>a+i.eta,0)/INCIDENTS.length).toFixed(0);
+  const compl=Math.round(CONTRACTOR_DATA.reduce((a,c)=>a+c.compliance,0)/CONTRACTOR_DATA.length);
+  const fuelAnom=sitesBy(s=>s.fuel<25).length;
+  const meanRisk=Math.round(SITES.reduce((a,s)=>a+s.risk,0)/SITES.length);
+  const slaPct=Math.round(INCIDENTS.filter(i=>i.sla).length/INCIDENTS.length*100);
+  const convicted=CASES.filter(c=>c.category==="Convicted").length;
+  const posture=Math.max(28,Math.min(96,Math.round(100-meanRisk*0.5-crit*2)));
+  const pLabel=posture>75?"STABLE":posture>55?"ELEVATED":"HIGH ALERT";
+  const pColor=posture>75?"#2ecc71":posture>55?"#ff9f1c":"#ff3b3b";
+  const regRisk=REGIONS.map(r=>{const ss=sitesBy(s=>s.region===r);
+    return {r,avg:Math.round(ss.reduce((a,s)=>a+s.risk,0)/ss.length),crit:ss.filter(s=>s.status==="crit").length};})
+    .sort((a,b)=>b.avg-a.avg);
+  const critSites=sitesBy(s=>s.status==="crit").sort((a,b)=>b.risk-a.risk).slice(0,6);
+  return `${head("Executive Overview","Real-time operational intelligence across the MTN / Netco estate","Live")}
+
+  <div class="exec-summary">
+    <span class="es-dot blink" style="background:${pColor}"></span>
+    <div><b>Network posture: ${pLabel}.</b> ${crit} critical incident${crit===1?"":"s"} under active response — elevated risk concentrated in ${regRisk[0].r} and ${regRisk[1].r}. Armed-response SLA tracking at ${slaPct}% against a 90% target.</div>
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+    <span class="note" style="font-style:normal">${svgIcon('grid',11)} Drag the KPI tiles below to arrange your view — layout is saved to this browser.</span>
+    <button class="btn" onclick="resetOverviewLayout()">Reset tile layout</button>
+  </div>
+  <div class="grid g6" id="ovkpi" style="margin-bottom:12px">${ovKpiTiles()}</div>
+
+  <div class="grid" style="grid-template-columns:1fr 1fr 1.25fr;margin-bottom:14px">
+    <div class="card" style="display:flex;flex-direction:column;align-items:center;text-align:center">
+      <div class="cardhead" style="width:100%"><h3>${svgIcon('target',12)} Security Posture Index</h3></div>
+      ${gauge(posture,"INDEX",pColor)}
+      <div class="note" style="margin-top:2px">Composite of risk, response &amp; uptime · <span style="color:${pColor}">${pLabel}</span></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;align-items:center;text-align:center">
+      <div class="cardhead" style="width:100%"><h3>${svgIcon('activity',12)} Response SLA</h3></div>
+      ${gauge(slaPct,"SLA %",slaPct>=90?"#2ecc71":"#ff9f1c")}
+      <div class="note" style="margin-top:2px">Target 90% · armed response arrival</div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><h3>${svgIcon('dollar',12)} Financial Impact</h3><span class="x">MONTH-TO-DATE · ZAR</span></div>
+      <div class="fin-grid">
+        <div class="fin"><span class="fl">Loss avoided</span><b class="fv" style="color:#2ecc71">R ${(ri(34,46)/10).toFixed(1)}M</b></div>
+        <div class="fin"><span class="fl">Vandalism cost</span><b class="fv" style="color:#ff3b3b">R ${ri(900,1700)}k</b></div>
+        <div class="fin"><span class="fl">Asset recovery</span><b class="fv">R ${ri(120,480)}k</b></div>
+        <div class="fin"><span class="fl">YoY loss trend</span><b class="fv" style="color:#2ecc71">${svgIcon('arrowDown',13)} 14%</b></div>
+      </div>
+      <div style="margin-top:12px">${sparkline([62,58,55,60,52,48,45,50,43,40],"#ffcb05",260,42)}</div>
+    </div>
+  </div>
+
+  <div class="grid g6" style="margin-bottom:14px">
+    ${kpi("Sites Maintained",sitesBy(s=>s.status==="maint").length,"in progress","#3b82f6",0,null,"wrench")}
+    ${kpi("Fuel Anomalies",fuelAnom,"low / theft risk","#ff3b3b",1,null,"droplet")}
+    ${kpi("Open Cases",CASES.filter(c=>c.category==="Under Investigation").length,"investigations","#ffcb05",0,null,"search")}
+    ${kpi("Convictions (MTD)",convicted,"secured","#2ecc71",1,null,"shield")}
+    ${kpi("Sites Offline",sitesBy(s=>s.status==="off").length,"comms failure","#566175",0,null,"power")}
+    ${kpi("Total Sites",SITES.length,"monitored","#2ecc71",0,null,"tower")}
+  </div>
+
+  <div class="grid" style="grid-template-columns:1.5fr 1fr;margin-bottom:12px">
+    <div class="card"><div class="cardhead"><h3>${svgIcon('grid',12)} Network Region Threat Heatmap</h3><span class="x">7-DAY · BY REGION</span></div>${heatmap()}</div>
+    <div class="card"><div class="cardhead"><h3>${svgIcon('tower',12)} Site Status Distribution</h3></div>
+      ${donut([
+        {l:"Stable",v:sitesBy(s=>s.status==="ok").length,c:"#2ecc71"},
+        {l:"At Risk",v:sitesBy(s=>s.status==="warn").length,c:"#ff9f1c"},
+        {l:"Critical",v:sitesBy(s=>s.status==="crit").length,c:"#ff3b3b"},
+        {l:"Maintenance",v:sitesBy(s=>s.status==="maint").length,c:"#3b82f6"},
+        {l:"Offline",v:sitesBy(s=>s.status==="off").length,c:"#566175"}
+      ])}</div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+    <div class="card"><div class="cardhead"><h3>${svgIcon('flame',12)} Regional Risk Leaderboard</h3><span class="x">AVG SITE RISK</span></div>
+      <div style="display:flex;flex-direction:column;gap:9px;margin-top:2px">
+      ${regRisk.slice(0,6).map(x=>`<div><div class="barlbl"><span>${x.r}${x.crit?` · <span style="color:var(--crit)">${x.crit} critical</span>`:''}</span><b>${x.avg}</b></div>
+        <div class="bar"><i style="width:${x.avg}%;background:${x.avg>65?'#ff3b3b':x.avg>45?'#ff9f1c':'#2ecc71'}"></i></div></div>`).join("")}
+      </div></div>
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>${svgIcon('mapPin',12)} Critical Site Watchlist</h3><span class="x">RISK RANKED</span></div>
+      <div class="tbwrap" style="max-height:236px"><table><thead><tr><th>Site</th><th>Region</th><th>Risk</th><th>Last Event</th></tr></thead><tbody>
+      ${critSites.map(s=>`<tr class="click" onclick="siteModal('${s.id}')"><td>${s.name}</td>
+        <td style="font-family:var(--sans)">${s.region}</td><td style="color:var(--crit)">${s.risk}%</td>
+        <td style="font-family:var(--sans);font-size:10px;color:var(--muted)">${s.lastInc||'—'}</td></tr>`).join("")}
+      </tbody></table></div></div>
+  </div>
+
+  <div class="grid g2" style="grid-template-columns:1.4fr 1fr">
+    <div class="card"><div class="cardhead"><h3>${svgIcon('trendingUp',12)} Incident Trend — 7 Day</h3><span class="x">ALL REGIONS</span></div>
+      ${lineChart([
+        {name:"Theft / Vandalism",color:"#ff3b3b",data:[28,34,31,42,38,45,41]},
+        {name:"Intrusion Alarms",color:"#ff9f1c",data:[52,48,55,60,58,64,62]},
+        {name:"Resolved",color:"#2ecc71",data:[40,44,48,52,55,58,60]}
+      ],["Mon","Tue","Wed","Thu","Fri","Sat","Sun"])}</div>
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>${svgIcon('activity',12)} Live Incident Feed</h3><span class="x blink" style="color:var(--crit)">LIVE</span></div>
+      <div class="feed" id="liveFeed" style="padding:6px 14px 14px"></div></div>
+  </div>`;
+},
+/* ---------- RESPONSE ---------- */
+response(){
+  const disp=INCIDENTS.filter(i=>["Dispatched","On Scene"].includes(i.status));
+  const slaOk=INCIDENTS.filter(i=>i.sla).length, slaPct=Math.round(slaOk/INCIDENTS.length*100);
+  return `${head("Response Tracking","External armed response · Response24 · BPC Security · SAPS coordination","Dispatch")}
+  <div class="grid g4" style="margin-bottom:12px">
+    ${kpi("Active Dispatches",disp.length,"en route / on scene","#3b82f6",0)}
+    ${kpi("Avg ETA",ri(9,16)+"m","−1m vs target","#2ecc71",-1)}
+    ${kpi("SLA Compliance",slaPct+"%","target 90%","#ff9f1c",slaPct<90?1:-1)}
+    ${kpi("Non-Response",ri(1,4),"escalation needed","#ff3b3b",1)}
+  </div>
+  <div class="grid g2" style="grid-template-columns:1.5fr 1fr">
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>Live Armed Response Tracking</h3><span class="x">ETA · DISTANCE · SLA</span></div>
+    <div class="tbwrap"><table><thead><tr><th>Incident</th><th>Site</th><th>Responder</th><th>ETA</th><th>Dist</th><th>SLA</th><th>Status</th></tr></thead><tbody>
+    ${disp.concat(INCIDENTS.filter(i=>i.status==="Open").slice(0,6)).map(i=>`<tr class="click" onclick="incModal('${i.id}')">
+      <td>${i.id}</td><td>${i.siteName}</td><td>${i.responder}</td>
+      <td style="color:var(--mtn)">${i.eta}m</td><td>${(i.eta*0.7).toFixed(1)}km</td>
+      <td>${i.sla?'<span class="pill s-ok"><span class="pd"></span>OK</span>':'<span class="pill s-crit"><span class="pd"></span>BREACH</span>'}</td>
+      <td>${i.status}</td></tr>`).join("")}
+    </tbody></table></div></div>
+    <div class="grid" style="gap:12px">
+      <div class="card"><div class="cardhead"><h3>Response Provider Mix</h3></div>
+        ${donut([{l:"Response24",v:18,c:"#ffcb05"},{l:"BPC Security",v:12,c:"#3b82f6"},{l:"SAPS",v:6,c:"#2ecc71"},{l:"CPF / Other",v:4,c:"#566175"}],130)}</div>
+      <div class="card"><div class="cardhead"><h3>Dispatch → Arrival (min)</h3></div>
+        ${barChart([4,11,13,9,16,7],["R24-7","BPC-B","R24-12","SAPS","BPC-C","T4"],"#3b82f6",150)}</div>
+    </div>
+  </div>`;
+},
+/* ---------- DISPATCH & ASSIGNMENT (drag-and-drop) ---------- */
+dispatch(){
+  const avail=EMPLOYEES.filter(e=>e.status==="Available").length;
+  const assigned=BOARD.filter(it=>effState(it).empId).length;
+  return `${head("Dispatch & Assignment","Assign incidents & work-orders to on-site teams — drag a card onto a person or across the workflow","Live · DnD")}
+  <div class="grid g4" style="margin-bottom:12px">
+    ${kpi("Open Items",BOARD.length,"incidents + work-orders","#ffcb05",0,null,"target")}
+    ${kpi("Unassigned",unassignedCount(),"awaiting a team","#ff3b3b",unassignedCount()>0?1:0,null,"alert")}
+    ${kpi("Assigned",assigned,"on the board","#2ecc71",0,null,"users")}
+    ${kpi("Teams Available",avail,"ready to deploy","#3b82f6",0,null,"shield")}
+  </div>
+  <div class="boardbar">
+    <span class="hint">${svgIcon('target',12)} Drag a card onto a team member to assign it, or between columns to update its status. Changes are saved to this browser.</span>
+    <button class="btn" style="margin-left:auto" onclick="clearAssignments()">Reset board</button>
+  </div>
+  <div id="board">${boardHtml()}</div>`;
+},
+/* ---------- WORKFORCE / PERSONNEL ---------- */
+workforce(){
+  const sorted=EMPLOYEES.slice().sort((a,b)=>EMP_KINDS.indexOf(a.kind)-EMP_KINDS.indexOf(b.kind));
+  const onShift=EMPLOYEES.filter(e=>e.checkedIn).length;
+  const avail=EMPLOYEES.filter(e=>e.status==="Available").length;
+  const deployed=EMPLOYEES.filter(e=>e.status==="On Job"||e.status==="En Route").length;
+  const off=EMPLOYEES.filter(e=>e.status==="Off Shift").length;
+  return `${head("Workforce & Personnel","On-site technicians, armed responders, guards & investigators — check-in, skills & current load","Oversight")}
+  <div class="grid g4" style="margin-bottom:12px">
+    ${kpi("On Shift",onShift,"checked in","#2ecc71",0,null,"users")}
+    ${kpi("Available",avail,"ready to assign","#3b82f6",0,null,"shield")}
+    ${kpi("Deployed",deployed,"on job / en route","#ff9f1c",0,null,"activity")}
+    ${kpi("Off Shift",off,"unavailable","#566175",0,null,"clock")}
+  </div>
+  <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>Personnel Roster</h3><span class="x">CHECK-IN · SKILLS · LOAD</span></div>
+  <div class="tbwrap" style="max-height:460px"><table><thead><tr><th>Name</th><th>Role</th><th>Region</th><th>Shift</th><th>Skills</th><th>Assigned</th><th>Rating</th><th>Status</th></tr></thead><tbody>
+  ${sorted.map(e=>{const n=BOARD.filter(it=>effState(it).empId===e.id).length;
+    return `<tr class="click" onclick="empModal('${e.id}')">
+    <td style="font-family:var(--sans);font-weight:600"><span style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:${empKindColor(e.kind)};color:#000;font-size:9px;font-weight:700;margin-right:7px;vertical-align:middle">${empInitials(e.name)}</span>${e.name}</td>
+    <td style="font-family:var(--sans)">${e.kind}</td>
+    <td style="font-family:var(--sans)">${e.region}</td>
+    <td>${e.shift}</td>
+    <td style="font-family:var(--sans);font-size:10px;color:var(--muted)">${e.skills.join(" · ")}</td>
+    <td style="color:${n?'var(--mtn)':'var(--dim)'}">${n}</td>
+    <td style="color:var(--mtn)">${svgIcon('star',11,true)} ${e.rating}</td>
+    <td><span class="pill s-${empStatusCls(e.status)}"><span class="pd"></span>${e.status}</span></td>
+  </tr>`;}).join("")}
+  </tbody></table></div></div>`;
+},
+/* ---------- FUEL ---------- */
+fuel(){
+  const low=sitesBy(s=>s.fuel<25);
+  return `${head("Fuel Intelligence","Generator fuel tracking · theft detection · consumption analytics","Monitoring")}
+  <div class="grid g4" style="margin-bottom:12px">
+    ${kpi("Theft Alerts (24h)",ri(3,9),"abnormal drawdown","#ff3b3b",1)}
+    ${kpi("Low Fuel Sites",low.length,"below 25%","#ff9f1c",1)}
+    ${kpi("Refills Verified",ri(12,22),"today","#2ecc71",0)}
+    ${kpi("Variance Flagged",ri(4,11),"contractor review","#ff9f1c",1)}
+  </div>
+  <div class="grid g2" style="grid-template-columns:1.4fr 1fr">
+    <div class="card"><div class="cardhead"><h3>Daily Fuel Consumption (litres)</h3><span class="x">FLEET · 7-DAY</span></div>
+      ${barChart([1840,1920,2100,1760,2340,2010,1890],["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],"#ffcb05")}</div>
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>High-Risk Fuel Sites</h3></div>
+      <div class="tbwrap"><table><thead><tr><th>Site</th><th>Region</th><th>Level</th><th>Status</th></tr></thead><tbody>
+      ${SITES.slice().sort((a,b)=>a.fuel-b.fuel).slice(0,9).map(s=>`<tr class="click" onclick="siteModal('${s.id}')">
+        <td>${s.name}</td><td style="font-family:var(--sans)">${s.region}</td>
+        <td><div class="bar" style="width:70px"><i style="width:${s.fuel}%;background:${s.fuel<25?'#ff3b3b':s.fuel<50?'#ff9f1c':'#2ecc71'}"></i></div></td>
+        <td>${s.fuel}%</td></tr>`).join("")}
+      </tbody></table></div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><div class="cardhead"><h3>Fuel Variance — Detected Siphoning Events</h3><span class="x">EXPECTED vs ACTUAL</span></div>
+    ${lineChart([
+      {name:"Expected burn",color:"#2ecc71",data:[100,98,96,94,92,90,88]},
+      {name:"Actual level",color:"#ff3b3b",data:[100,95,88,72,68,50,44]}
+    ],["00h","04h","08h","12h","16h","20h","24h"])}
+    <div class="note" style="margin-top:8px">${svgIcon('trendingUp',11)} Divergence after 08h flagged as probable siphoning event — contractor on site logged at 07:40.</div>
+  </div>`;
+},
+/* ---------- INFRASTRUCTURE ---------- */
+infrastructure(){
+  return `${head("Infrastructure & Alarm Monitoring","Tampering · forced entry · tech violations · CCTV & alarm verification","Internal")}
+  <div class="grid g6" style="margin-bottom:12px">
+    ${kpi("Active Alarms",criticalAlarms+ri(3,8),"unresolved","#ff3b3b",1)}
+    ${kpi("Verified Intrusions",ri(2,6),"CCTV confirmed","#ff9f1c",0)}
+    ${kpi("False Alarms",ri(8,18),"auto-cleared","#566175",-1)}
+    ${kpi("Smartlock Violations",ri(1,5),"override attempts","#ff9f1c",1)}
+    ${kpi("Offline Cameras",ri(4,12),"health alert","#566175",0)}
+    ${kpi("Comms Failures",sitesBy(s=>s.status==="off").length,"site isolation","#566175",0)}
+  </div>
+  <div class="grid g2" style="grid-template-columns:1fr 1fr">
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>Tech Violation Log</h3><span class="x">SMARTLOCK · iCRYPTO · ACS</span></div>
+      <div class="tbwrap"><table><thead><tr><th>Site</th><th>System</th><th>Event</th><th>Ref</th></tr></thead><tbody>
+      ${SITES.slice(0,10).map(s=>`<tr class="click" onclick="siteModal('${s.id}')">
+        <td>${s.name}</td><td>${pick(["Smartlock","iCrypto","ACS","CCTV"])}</td>
+        <td style="font-family:var(--sans)">${pick(["Override attempt","No open reference","Access denied","Forced entry","Tamper switch"])}</td>
+        <td>${rnd()<0.6?"#"+ri(10000,99999):'<span style="color:var(--crit)">MISSING</span>'}</td></tr>`).join("")}
+      </tbody></table></div></div>
+    <div class="grid" style="gap:12px">
+      <div class="card"><div class="cardhead"><h3>Alarm Resolution (24h)</h3></div>
+        ${donut([{l:"Verified intrusion",v:7,c:"#ff3b3b"},{l:"False alarm",v:24,c:"#566175"},{l:"Comms / env.",v:11,c:"#ff9f1c"},{l:"Pending",v:5,c:"#3b82f6"}],130)}</div>
+      <div class="card"><div class="cardhead"><h3>Repeat Vandalism — Top Sites</h3></div>
+        <div style="display:flex;flex-direction:column;gap:9px">
+        ${SITES.slice().sort((a,b)=>b.vandalism-a.vandalism).slice(0,5).map(s=>`
+          <div><div class="barlbl"><span>${s.name} · ${s.region}</span><b>${s.vandalism} hits</b></div>
+          <div class="bar"><i style="width:${s.vandalism/7*100}%;background:#ff3b3b"></i></div></div>`).join("")}
+        </div></div>
+    </div>
+  </div>`;
+},
+/* ---------- SITES ---------- */
+sites(){
+  const inMaint=sitesBy(s=>s.status==="maint");
+  return `${head("Site Monitoring & Maintenance","Technician check-in · job cards · inspection workflow · handover","Oversight")}
+  <div class="grid g4" style="margin-bottom:12px">
+    ${kpi("Active Maintenance",inMaint.length,"sites open","#3b82f6",0)}
+    ${kpi("Technicians On Site",ri(8,18),"checked in","#2ecc71",0)}
+    ${kpi("Open Job Cards",ri(20,40),"pending close","#ffcb05",0)}
+    ${kpi("Overdue Closures",ri(2,7),"SLA risk","#ff9f1c",1)}
+  </div>
+  <div class="grid g2" style="grid-template-columns:1.5fr 1fr">
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>Live Maintenance Tracking</h3><span class="x">CHECK-IN / CHECK-OUT</span></div>
+      <div class="tbwrap"><table><thead><tr><th>Site</th><th>Contractor</th><th>Technician</th><th>Check-in</th><th>Stage</th></tr></thead><tbody>
+      ${inMaint.concat(SITES.filter(s=>s.status==="ok").slice(0,4)).map((s,i)=>`<tr class="click" onclick="siteModal('${s.id}')">
+        <td>${s.name}</td><td style="font-family:var(--sans)">${pick(CONTRACTORS)}</td>
+        <td style="font-family:var(--sans)">${pick(FIRST)} ${pick(LAST).slice(0,1)}.</td>
+        <td>${pad(ri(6,15))}:${pad(ri(0,59))}</td>
+        <td>${statusPill(i<inMaint.length?"maint":"ok")}</td></tr>`).join("")}
+      </tbody></table></div></div>
+    <div class="card"><div class="cardhead"><h3>Inspection Workflow</h3><span class="x">PRE → DURING → POST</span></div>
+      <div class="tl">
+        <div class="ev"><div class="et">PRE-INSPECTION</div><div class="ed">Risk assessment · access verification · damage photos · security clearance</div></div>
+        <div class="ev"><div class="et">DURING MAINTENANCE</div><div class="ed">Live monitoring · contractor movement tracking · asset verification</div></div>
+        <div class="ev"><div class="et">POST-MAINTENANCE</div><div class="ed">Closure photos · lock verification · alarm restoration · sign-off</div></div>
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+        <div class="barlbl"><span>Geo-tagged photos uploaded today</span><b>${ri(80,160)}</b></div>
+        <div class="bar"><i style="width:74%;background:#3b82f6"></i></div>
+      </div>
+    </div>
+  </div>`;
+},
+/* ---------- CONTRACTORS ---------- */
+contractors(){
+  const sorted=CONTRACTOR_DATA.slice().sort((a,b)=>b.risk-a.risk);
+  return `${head("Contractor Intelligence & Compliance","Profiling · risk ratings · incident association · blacklisting","Oversight")}
+  <div class="grid g4" style="margin-bottom:12px">
+    ${kpi("Active Contractors",CONTRACTOR_DATA.length,"on system","#2ecc71",0)}
+    ${kpi("High-Risk",CONTRACTOR_DATA.filter(c=>c.risk>70).length,"flagged","#ff9f1c",1)}
+    ${kpi("Blacklisted",CONTRACTOR_DATA.filter(c=>c.blacklisted).length,"access revoked","#ff3b3b",0)}
+    ${kpi("Avg Compliance",Math.round(CONTRACTOR_DATA.reduce((a,c)=>a+c.compliance,0)/CONTRACTOR_DATA.length)+"%","fleet","#2ecc71",0)}
+  </div>
+  <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>Contractor Risk Register</h3><span class="x">RANKED BY RISK SCORE</span></div>
+  <div class="tbwrap" style="max-height:440px"><table><thead><tr><th>Contractor</th><th>Risk</th><th>Jobs</th><th>Incidents</th><th>Delays</th><th>Compliance</th><th>Rating</th><th>Status</th></tr></thead><tbody>
+  ${sorted.map(c=>`<tr>
+    <td style="font-family:var(--sans);font-weight:600">${c.name}</td>
+    <td><div class="bar" style="width:60px;display:inline-block;vertical-align:middle"><i style="width:${c.risk}%;background:${c.risk>70?'#ff3b3b':c.risk>45?'#ff9f1c':'#2ecc71'}"></i></div> ${c.risk}</td>
+    <td>${c.jobs}</td><td style="color:${c.incidents>5?'var(--crit)':'inherit'}">${c.incidents}</td>
+    <td>${c.delays}</td><td>${c.compliance}%</td><td style="color:var(--mtn)">${svgIcon('star',11,true)} ${c.rating}</td>
+    <td>${c.blacklisted?'<span class="pill s-crit"><span class="pd"></span>BLACKLISTED</span>':c.risk>70?'<span class="pill s-warn"><span class="pd"></span>WATCH</span>':'<span class="pill s-ok"><span class="pd"></span>CLEARED</span>'}</td>
+  </tr>`).join("")}
+  </tbody></table></div></div>`;
+},
+/* ---------- INVESTIGATIONS ---------- */
+investigations(){
+  const cats=["Convicted","Parolee","Bail Suspect","Repeat Offender","Under Investigation"];
+  return `${head("Investigation & Intelligence Case Management","Case registration · suspect profiling · court tracking · SAPS linkage","Case Mgmt")}
+  <div class="grid g6" style="margin-bottom:12px">
+    ${cats.map(c=>kpi(c,CASES.filter(x=>x.category===c).length,"",c==="Convicted"?"#2ecc71":c==="Under Investigation"?"#ffcb05":"#ff9f1c",0)).join("")}
+    ${kpi("Court Dates",CASES.filter(c=>c.court.includes("2026")).length,"scheduled","#3b82f6",0)}
+  </div>
+  <div class="grid g2" style="grid-template-columns:1.6fr 1fr">
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>Active Case Register</h3><span class="x">INFRASTRUCTURE CRIME</span></div>
+      <div class="tbwrap" style="max-height:440px"><table><thead><tr><th>Case</th><th>Subject</th><th>Offence</th><th>Category</th><th>Court</th><th>Progress</th></tr></thead><tbody>
+      ${CASES.map(c=>`<tr class="click" onclick="caseModal('${c.id}')">
+        <td>${c.id}</td><td style="font-family:var(--sans)">${c.suspect}</td>
+        <td style="font-family:var(--sans);font-size:11px">${c.crime}</td>
+        <td><span class="pill s-${c.category==='Convicted'?'ok':c.category==='Under Investigation'?'info':'warn'}"><span class="pd"></span>${c.category}</span></td>
+        <td>${c.court}</td>
+        <td><div class="bar" style="width:60px;display:inline-block;vertical-align:middle"><i style="width:${c.progress}%;background:var(--mtn)"></i></div> ${c.progress}%</td>
+      </tr>`).join("")}
+      </tbody></table></div></div>
+    <div class="grid" style="gap:12px">
+      <div class="card"><div class="cardhead"><h3>Case Categories</h3></div>
+        ${donut(cats.map((c,i)=>({l:c,v:CASES.filter(x=>x.category===c).length,c:["#2ecc71","#3b82f6","#ff9f1c","#ff3b3b","#ffcb05"][i]})),130)}</div>
+      <div class="card"><div class="cardhead"><h3>Syndicate Hotspots</h3></div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+        ${REGIONS.slice(0,5).map(r=>{const v=ri(2,12);return `<div><div class="barlbl"><span>${r}</span><b>${v} linked</b></div>
+          <div class="bar"><i style="width:${v/12*100}%;background:#ff3b3b"></i></div></div>`;}).join("")}
+        </div></div>
+    </div>
+  </div>`;
+},
+/* ---------- POWER ---------- */
+power(){
+  const down=sitesBy(s=>s.power==="Down");
+  const onGen=sitesBy(s=>s.power==="Generator");
+  return `${head("Power & Environmental Monitoring","Outage correlation · generator status · battery health · Eskom load-shedding","Netco")}
+  <div class="grid g4" style="margin-bottom:12px">
+    ${kpi("Sites On Generator",onGen.length,"grid down","#ff9f1c",1)}
+    ${kpi("Power Failures",down.length,"active","#ff3b3b",1)}
+    ${kpi("Battery Theft Risk",sitesBy(s=>s.battery<35).length,"low banks","#ff9f1c",1)}
+    ${kpi("Eskom Stage","4","load-shedding","#ff3b3b",0)}
+  </div>
+  <div class="grid g2" style="grid-template-columns:1.4fr 1fr">
+    <div class="card"><div class="cardhead"><h3>Site Downtime — Eskom Correlation</h3><span class="x">24-HOUR</span></div>
+      ${lineChart([
+        {name:"Sites on generator",color:"#ff9f1c",data:[8,12,34,42,38,18,10]},
+        {name:"Eskom stage",color:"#ff3b3b",data:[2,2,4,4,3,2,1]}
+      ],["00h","04h","08h","12h","16h","20h","24h"])}</div>
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>Battery Health — At-Risk Banks</h3></div>
+      <div class="tbwrap"><table><thead><tr><th>Site</th><th>Region</th><th>Battery</th><th>%</th></tr></thead><tbody>
+      ${SITES.slice().sort((a,b)=>a.battery-b.battery).slice(0,9).map(s=>`<tr class="click" onclick="siteModal('${s.id}')">
+        <td>${s.name}</td><td style="font-family:var(--sans)">${s.region}</td>
+        <td><div class="bar" style="width:70px"><i style="width:${s.battery}%;background:${s.battery<35?'#ff3b3b':s.battery<60?'#ff9f1c':'#2ecc71'}"></i></div></td>
+        <td>${s.battery}%</td></tr>`).join("")}
+      </tbody></table></div></div>
+  </div>`;
+},
+/* ---------- RISK ---------- */
+risk(){
+  return `${head("Risk Mitigation & Predictive Intelligence","Site risk scoring · vandalism prediction · patrol scheduling · trend forecasting","Predictive")}
+  <div class="grid g4" style="margin-bottom:12px">
+    ${kpi("Mean Risk Score",Math.round(SITES.reduce((a,s)=>a+s.risk,0)/SITES.length),"/ 100","#ff9f1c",0)}
+    ${kpi("Predicted Attacks (7d)",ri(6,14),"high probability","#ff3b3b",1)}
+    ${kpi("Patrols Scheduled",ri(18,30),"preventive","#3b82f6",0)}
+    ${kpi("Fuel-Theft Exposure",sitesBy(s=>s.fuel<30).length,"sites","#ff9f1c",1)}
+  </div>
+  <div class="grid g2" style="grid-template-columns:1fr 1fr">
+    <div class="card np"><div class="cardhead" style="padding:14px 14px 0"><h3>Predicted Attack Probability</h3><span class="x">NEXT 7 DAYS · TOP SITES</span></div>
+      <div class="tbwrap"><table><thead><tr><th>Site</th><th>Region</th><th>Probability</th><th>Drivers</th></tr></thead><tbody>
+      ${SITES.slice().sort((a,b)=>b.risk-a.risk).slice(0,9).map(s=>`<tr class="click" onclick="siteModal('${s.id}')">
+        <td>${s.name}</td><td style="font-family:var(--sans)">${s.region}</td>
+        <td><div class="bar" style="width:70px;display:inline-block;vertical-align:middle"><i style="width:${s.risk}%;background:${s.risk>70?'#ff3b3b':'#ff9f1c'}"></i></div> ${s.risk}%</td>
+        <td style="font-family:var(--sans);font-size:10px;color:var(--muted)">${pick(["High crime region","Repeat vandalism","Poor contractor","Delayed response"])}</td></tr>`).join("")}
+      </tbody></table></div></div>
+    <div class="grid" style="gap:12px">
+      <div class="card"><div class="cardhead"><h3>Risk Driver Breakdown</h3></div>
+        ${donut([{l:"High crime region",v:34,c:"#ff3b3b"},{l:"Repeat vandalism",v:22,c:"#ff9f1c"},{l:"Fuel exposure",v:18,c:"#ffcb05"},{l:"Contractor history",v:14,c:"#3b82f6"},{l:"Response delays",v:12,c:"#566175"}],130)}</div>
+      <div class="card"><div class="cardhead"><h3>Forecast — Vandalism Trend</h3></div>
+        ${lineChart([{name:"Actual",color:"#ff3b3b",data:[34,38,41,45,0,0,0]},{name:"Forecast",color:"#ffcb05",data:[0,0,0,45,49,53,58]}],["W1","W2","W3","W4","W5","W6","W7"],150)}</div>
+    </div>
+  </div>`;
+},
+/* ---------- GIS ---------- */
+gis(){
+  return `${head("GIS & Mapping Intelligence","Live site status · alarm heatmaps · incident clustering · responder positions","Geospatial")}
+  <div class="grid g2" style="grid-template-columns:2fr 1fr">
+    <div class="card"><div class="cardhead"><h3>National Site Status Map</h3><span class="x">${SITES.length} SITES · LIVE</span></div>
+      <div class="mapwrap" style="padding:8px">${renderMap()}</div>
+      <div class="maplegend">
+        <span><i style="background:#2ecc71"></i>Stable</span>
+        <span><i style="background:#ff9f1c"></i>At Risk</span>
+        <span><i style="background:#ff3b3b"></i>Critical</span>
+        <span><i style="background:#3b82f6"></i>Maintenance</span>
+        <span><i style="background:#566175"></i>Offline</span>
+        <span class="note">Click any site marker for detail</span>
+      </div>
+    </div>
+    <div class="grid" style="gap:12px;align-content:start">
+      <div class="card"><div class="cardhead"><h3>Sites by Region</h3></div>
+        <div style="display:flex;flex-direction:column;gap:7px;max-height:200px;overflow-y:auto">
+        ${REGIONS.map(r=>{const n=sitesBy(s=>s.region===r).length;const c=sitesBy(s=>s.region===r&&s.status==="crit").length;
+          return `<div><div class="barlbl"><span>${r}</span><b>${n} sites${c?` · <span style="color:var(--crit)">${c} ${svgIcon('alert',10)}</span>`:''}</b></div>
+          <div class="bar"><i style="width:${n/8*100}%;background:#ffcb05"></i></div></div>`;}).join("")}
+        </div></div>
+      <div class="card"><div class="cardhead"><h3>Incident Clusters</h3></div>
+        ${donut([{l:"Gauteng",v:14,c:"#ff3b3b"},{l:"KZN",v:9,c:"#ff9f1c"},{l:"W.Cape",v:6,c:"#ffcb05"},{l:"Other",v:11,c:"#566175"}],130)}</div>
+    </div>
+  </div>`;
+},
+/* ---------- REPORTS ---------- */
+reports(){
+  return `${head("Reporting & Analytics Centre","Automated daily · weekly · monthly executive reporting","Analytics")}
+  <div class="card" style="margin-bottom:14px">
+    <div class="cardhead"><h3>Generate Report</h3></div>
+    <div class="btnrow">
+      <button class="btn pri" onclick="genReport('daily')">${svgIcon('report',13)}Daily Operational</button>
+      <button class="btn" onclick="genReport('weekly')">${svgIcon('report',13)}Weekly Security</button>
+      <button class="btn" onclick="genReport('monthly')">${svgIcon('report',13)}Monthly Executive</button>
+    </div>
+  </div>
+  <div class="grid g3">
+    <div class="card"><div class="cardhead"><h3>Daily Reports</h3></div>
+      <div class="legendlist">Incident summaries<br>Alarm reports<br>Fuel exceptions<br>Response performance</div>
+      <div class="note" style="margin-top:8px">Last generated: today 06:00 · auto-scheduled</div></div>
+    <div class="card"><div class="cardhead"><h3>Weekly Reports</h3></div>
+      <div class="legendlist">Infrastructure attacks<br>Contractor performance<br>Investigation progress<br>Site vulnerability analysis</div>
+      <div class="note" style="margin-top:8px">Next run: Monday 07:00</div></div>
+    <div class="card"><div class="cardhead"><h3>Monthly Executive</h3></div>
+      <div class="legendlist">Loss trends<br>Response SLA performance<br>Financial impact<br>Conviction success rates</div>
+      <div class="note" style="margin-top:8px">Period: May 2026</div></div>
+  </div>
+  <div class="card" style="margin-top:12px"><div class="cardhead"><h3>KPI Trend — 30 Day</h3></div>
+    ${lineChart([
+      {name:"Incidents",color:"#ff3b3b",data:[42,38,45,40,36,33,30]},
+      {name:"Convictions",color:"#2ecc71",data:[3,5,4,6,7,6,8]},
+      {name:"SLA %",color:"#ffcb05",data:[82,84,83,87,88,90,91]}
+    ],["W1","W2","W3","W4","W5","W6","Now"])}</div>`;
+}
+};
+
+function head(title,sub,tag){
+  return `<div class="pagehead"><div><h1>${title}</h1><div class="sub">${sub}</div></div>
+    <div class="tag">${tag}</div></div>`;
+}
+
+/* ===================== CUSTOMIZABLE OVERVIEW (drag-to-reorder) ===================== */
+const OV_DEFAULT=["inc","alarms","disp","high","resp","compl"];
+function ovOrder(){
+  let o=(STORE.overviewOrder||[]).filter(k=>OV_DEFAULT.includes(k));
+  OV_DEFAULT.forEach(k=>{if(!o.includes(k))o.push(k);});
+  return o;
+}
+function ovKpiTiles(){
+  const high=sitesBy(s=>s.risk>70).length;
+  const avgResp=(INCIDENTS.reduce((a,i)=>a+i.eta,0)/INCIDENTS.length).toFixed(0);
+  const compl=Math.round(CONTRACTOR_DATA.reduce((a,c)=>a+c.compliance,0)/CONTRACTOR_DATA.length);
+  const defs={
+    inc:()=>kpi("Active Incidents",activeIncidents,"+12% vs 24h","#ff3b3b",1,sparkline(Array.from({length:14},()=>ri(20,50)),"#ff3b3b"),"alert"),
+    alarms:()=>kpi("Critical Alarms",criticalAlarms,"requires action","#ff9f1c",1,null,"zap"),
+    disp:()=>kpi("Armed Dispatches",dispatches,"-4% vs 24h","#3b82f6",-1,null,"shield"),
+    high:()=>kpi("High-Risk Sites",high,"flagged","#ff9f1c",1,null,"flame"),
+    resp:()=>kpi("Avg Response",avgResp+"m","-2m improved","#2ecc71",-1,null,"clock"),
+    compl:()=>kpi("Contractor Score",compl+"%","compliance","#2ecc71",0,null,"users")
+  };
+  return ovOrder().map(k=>`<div class="ovtile" draggable="true" data-k="${k}"
+    ondragstart="ovDragStart(event,'${k}',this)" ondragend="this.classList.remove('dragging')"
+    ondragover="ovDragOver(event,this)" ondragleave="this.classList.remove('drop-ok')" ondrop="ovDrop(event,'${k}',this)">
+    ${defs[k]()}</div>`).join("");
+}
+let _ovDrag=null;
+function ovDragStart(ev,k,el){_ovDrag=k; el.classList.add("dragging"); ev.dataTransfer.effectAllowed="move"; try{ev.dataTransfer.setData("text/plain",k);}catch(e){}}
+function ovDragOver(ev,el){ev.preventDefault(); ev.dataTransfer.dropEffect="move"; el.classList.add("drop-ok");}
+function ovDrop(ev,k,el){
+  ev.preventDefault(); el.classList.remove("drop-ok");
+  if(!_ovDrag||_ovDrag===k){_ovDrag=null; return;}
+  const order=ovOrder(), from=order.indexOf(_ovDrag), to=order.indexOf(k);
+  order.splice(from,1); order.splice(to,0,_ovDrag);
+  STORE.overviewOrder=order; saveStore(); _ovDrag=null;
+  const c=document.getElementById("ovkpi"); if(c)c.innerHTML=ovKpiTiles();
+}
+function resetOverviewLayout(){
+  STORE.overviewOrder=null; saveStore();
+  const c=document.getElementById("ovkpi"); if(c)c.innerHTML=ovKpiTiles();
+}
+
+/* ===================== RENDER ===================== */
+function renderNav(){
+  const allowed=ROLES[currentRole].nav;
+  document.getElementById("nav").innerHTML=NAV.map(n=>{
+    if(n.sec)return `<div class="navsec">${n.sec}</div>`;
+    const locked=!allowed.includes(n.k);
+    const b=n.badge&&n.badge()>0&&!locked?`<span class="badge">${n.badge()}</span>`:"";
+    const tail=locked?`<span class="lockic">${svgIcon('lock',12)}</span>`:b;
+    return `<div class="navitem ${n.k===currentPage?'active':''} ${locked?'locked':''}" onclick="${locked?'':`go('${n.k}')`}">
+      <span class="ic">${svgIcon(n.ic,17)}</span><span>${n.t}</span>${tail}</div>`;
+  }).join("");
+}
+function go(k){
+  if(!ROLES[currentRole].nav.includes(k))return;
+  currentPage=k; renderNav();
+  document.getElementById("main").innerHTML=PAGES[k]();
+  document.getElementById("main").scrollTop=0;
+  if(k==="overview")renderFeed();
+}
+function setRole(r){
+  currentRole=r;
+  const role=ROLES[r];
+  document.getElementById("roleAva").textContent=role.init;
+  document.getElementById("roleAccess").textContent=role.access;
+  if(!role.nav.includes(currentPage))currentPage=role.nav[0];
+  renderNav(); go(currentPage);
+}
+
+/* ===================== RIGHT PANEL ===================== */
+function renderRight(){
+  document.getElementById("right").innerHTML=`
+  <div class="rsec"><h4>Escalations <span class="cnt" id="escCnt">${alertList.filter(a=>a.kind==='esc').length}</span></h4>
+    <div id="escList"></div></div>
+  <div class="rsec"><h4>SLA Breaches <span class="cnt">${INCIDENTS.filter(i=>!i.sla).length}</span></h4>
+    <div id="slaList">${INCIDENTS.filter(i=>!i.sla).slice(0,3).map(i=>`
+      <div class="alertrow" style="--c:#ff3b3b" onclick="incModal('${i.id}')">
+        <div class="at"><b>${i.id}</b><span class="tm">${i.time}</span></div>
+        <div class="am">${i.type} · ${i.siteName} — response SLA exceeded</div></div>`).join("")}</div></div>
+  <div class="rsec"><h4>High-Risk Alerts <span class="cnt">${sitesBy(s=>s.risk>80).length}</span></h4>
+    <div>${SITES.filter(s=>s.risk>80).slice(0,3).map(s=>`
+      <div class="alertrow" style="--c:#ff9f1c" onclick="siteModal('${s.id}')">
+        <div class="at"><b>${s.name}</b><span class="tm">${s.risk}%</span></div>
+        <div class="am">${s.region} · predicted attack probability elevated</div></div>`).join("")}</div></div>
+  <div class="rsec"><h4>Response ETA Tracker</h4>
+    <div id="etaPanel">${etaPanelHtml()}</div></div>`;
+  renderEsc();
+}
+function etaPanelHtml(){
+  return etaList.map(e=>`<div class="eta"><div class="en">${e.n}<small>${e.s}</small></div>
+    <div class="ev">${e.v}m</div></div>`).join("")||'<div class="note">No active dispatches</div>';
+}
+function renderEsc(){
+  const el=document.getElementById("escList"); if(!el)return;
+  const escs=alertList.filter(a=>a.kind==='esc').slice(0,4);
+  el.innerHTML=escs.map(a=>`<div class="alertrow" style="--c:#ff3b3b" onclick="incModal('${a.incId||''}')">
+    <div class="at"><b>${a.title}</b><span class="tm">${a.time}</span></div>
+    <div class="am">${a.msg}</div></div>`).join("")||'<div class="note">No active escalations</div>';
+}
+
+/* ===================== LIVE FEED ===================== */
+function feedRow(it){
+  const col={crit:"#ff3b3b",warn:"#ff9f1c",info:"#38bdf8"}[it.sev]||"#566175";
+  return `<div class="feeditem"><div class="fdot" style="background:${col}"></div>
+    <div class="ft">${it.time}</div>
+    <div><div class="fm"><b>${it.type}</b></div><div class="fs">${it.siteName} · ${it.region} · ${it.responder}</div></div></div>`;
+}
+function renderFeed(){
+  const el=document.getElementById("liveFeed"); if(!el)return;
+  el.innerHTML=feedItems.slice(0,14).map(feedRow).join("");
+}
+// seed feed
+feedItems=INCIDENTS.slice(0,12).map(i=>({...i}));
+
+/* ===================== LIVE SIMULATION ===================== */
+function nowHM(){const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes());}
+function simTick(){
+  // new incident roughly every tick
+  if(rnd()<0.7){
+    const it=pick(INC_TYPES); const s=pick(SITES);
+    const item={id:"INC-"+(inc++),type:it.t,sev:it.sev,siteName:s.name,region:s.region,
+      responder:pick(RESPONDERS),time:nowHM(),eta:ri(4,26),siteId:s.id};
+    feedItems.unshift(item);
+    if(it.sev==="crit"){
+      criticalAlarms++; activeIncidents++;
+      alertList.unshift({kind:'esc',title:item.id,time:item.time,
+        msg:`${it.t} at ${s.name} (${s.region}) — armed response auto-dispatched`,incId:item.id});
+      etaList.unshift({n:item.responder,s:item.siteName,v:item.eta});
+      etaList=etaList.slice(0,5);
+    }
+    if(currentPage==="overview")renderFeed();
+  }
+  // tick ETAs down
+  etaList.forEach(e=>{e.v=Math.max(0,e.v-ri(1,2));});
+  etaList=etaList.filter(e=>e.v>0);
+  if(rnd()<0.3&&activeIncidents>20){activeIncidents--; dispatches=Math.max(4,dispatches+ri(-1,1));}
+  updateTop();
+  const ep=document.getElementById("etaPanel"); if(ep)ep.innerHTML=etaPanelHtml();
+  renderEsc();
+  renderNav(); // refresh badges
+}
+function updateTop(){
+  document.getElementById("topstats").innerHTML=`
+    <div class="tstat pulse"><div class="lbl">Active Alarms</div><div class="val"><span class="dotline blink" style="background:var(--crit)"></span>${criticalAlarms}</div></div>
+    <div class="tstat"><div class="lbl">Critical Incidents</div><div class="val">${activeIncidents}</div></div>
+    <div class="tstat"><div class="lbl">Sites Offline</div><div class="val">${sitesBy(s=>s.status==="off").length}</div></div>
+    <div class="tstat"><div class="lbl">Response Active</div><div class="val" style="color:var(--info)">${etaList.length}</div></div>
+    <div class="tstat"><div class="lbl">Power / Eskom</div><div class="val" style="color:var(--warn)">St 4 <small>LS</small></div></div>`;
+}
+
+/* ===================== MODALS ===================== */
+function openModal(html){document.getElementById("modal").innerHTML=html;document.getElementById("overlay").classList.add("on");}
+function closeModal(){document.getElementById("overlay").classList.remove("on");}
+function siteModal(id){
+  const s=SITES.find(x=>x.id===id); if(!s)return;
+  openModal(`<div class="modalhead"><h2>${s.name} <span class="mono" style="color:var(--muted);font-size:12px">· ${s.id}</span></h2>
+    <button class="cls" onclick="closeModal()">×</button></div>
+    <div class="modalbody">
+    <div style="margin-bottom:14px">${statusPill(s.status)} <span class="pill s-info"><span class="pd"></span>${s.type}</span></div>
+    <dl class="kvs">
+      <dt>Region</dt><dd>${s.region}</dd><dt>Town</dt><dd>${s.city}</dd>
+      <dt>Power Source</dt><dd>${s.power}</dd><dt>Risk Score</dt><dd style="color:${s.risk>70?'var(--crit)':'var(--mtn)'}">${s.risk}/100</dd>
+      <dt>Vandalism Events</dt><dd>${s.vandalism}</dd><dt>Last Incident</dt><dd>${s.lastInc||"—"}</dd>
+    </dl>
+    <div class="grid g2" style="gap:12px;margin-bottom:14px">
+      <div><div class="barlbl"><span>Generator Fuel</span><b>${s.fuel}%</b></div><div class="bar"><i style="width:${s.fuel}%;background:${s.fuel<25?'#ff3b3b':s.fuel<50?'#ff9f1c':'#2ecc71'}"></i></div></div>
+      <div><div class="barlbl"><span>Battery Bank</span><b>${s.battery}%</b></div><div class="bar"><i style="width:${s.battery}%;background:${s.battery<35?'#ff3b3b':'#2ecc71'}"></i></div></div>
+    </div>
+    <div class="cardhead"><h3>Recent Activity</h3></div>
+    <div class="tl">
+      <div class="ev"><div class="et">${nowHM()} · ALARM</div><div class="ed">${s.lastInc||"Perimeter sensor — cleared"}</div></div>
+      <div class="ev"><div class="et">−2h · CCTV</div><div class="ed">Camera health check passed · motion verified</div></div>
+      <div class="ev"><div class="et">−1d · ACCESS</div><div class="ed">Smartlock opened — ${pick(CONTRACTORS)} · ref #${ri(10000,99999)}</div></div>
+    </div>
+    <div class="btnrow" style="margin-top:16px"><button class="btn pri">Dispatch Response</button><button class="btn">View CCTV</button><button class="btn">Raise Case</button></div>
+    </div>`);
+}
+function incModal(id){
+  let i=INCIDENTS.find(x=>x.id===id)||feedItems.find(x=>x.id===id);
+  if(!i){openModal(`<div class="modalhead"><h2>Incident</h2><button class="cls" onclick="closeModal()">×</button></div><div class="modalbody"><p class="note">Incident record archived.</p></div>`);return;}
+  openModal(`<div class="modalhead"><h2>${i.id} <span style="font-size:12px">${sevPill(i.sev)}</span></h2>
+    <button class="cls" onclick="closeModal()">×</button></div>
+    <div class="modalbody">
+    <dl class="kvs">
+      <dt>Type</dt><dd style="font-family:var(--sans)">${i.type}</dd>
+      <dt>Site</dt><dd>${i.siteName} · ${i.region}</dd>
+      <dt>Responder</dt><dd>${i.responder}</dd>
+      <dt>Status</dt><dd>${i.status||"Dispatched"}</dd>
+      <dt>ETA</dt><dd style="color:var(--mtn)">${i.eta} min</dd>
+      <dt>Reported</dt><dd>${i.time}</dd>
+    </dl>
+    <div class="cardhead"><h3>Dispatch Timeline</h3></div>
+    <div class="tl">
+      <div class="ev"><div class="et">${i.time} · TRIGGER</div><div class="ed">Alarm activated — ${i.type}</div></div>
+      <div class="ev"><div class="et">+0:40 · VERIFY</div><div class="ed">CCTV verification — intrusion confirmed</div></div>
+      <div class="ev"><div class="et">+1:10 · DISPATCH</div><div class="ed">${i.responder} dispatched · nearest unit</div></div>
+      <div class="ev"><div class="et">ETA ${i.eta}m · EN ROUTE</div><div class="ed">Live GPS tracking active</div></div>
+    </div>
+    <div class="btnrow" style="margin-top:16px"><button class="btn pri">Escalate</button><button class="btn">Link CCTV Evidence</button><button class="btn">Close Incident</button></div>
+    </div>`);
+}
+/* ----- evidence repository (persisted) ----- */
+function caseEvidence(id){
+  if(!STORE.caseEvidence[id]){
+    const num=id.replace(/\D/g,"");
+    STORE.caseEvidence[id]=[
+      {type:"CCTV clip", ref:"CCTV-"+num, note:"Intrusion captured · alarm-to-video linked"},
+      {type:"Witness statement", ref:"STMT-"+num, note:"Site guard on duty"}
+    ];
+    saveStore();
+  }
+  return STORE.caseEvidence[id];
+}
+function addEvidence(id){
+  const t=prompt("Add evidence (e.g. 'Photograph — damaged fence panel'):");
+  if(!t||!t.trim())return;
+  caseEvidence(id).push({type:t.trim(), ref:"EV-"+String(Date.now()).slice(-6), note:"Logged by "+currentRole});
+  saveStore(); caseModal(id);
+}
+function removeEvidence(id,idx){
+  caseEvidence(id).splice(idx,1); saveStore(); caseModal(id);
+}
+function caseModal(id){
+  const c=CASES.find(x=>x.id===id); if(!c)return;
+  const ev=caseEvidence(c.id);
+  const evRows=ev.map((e,i)=>`<tr><td style="font-family:var(--sans)">${e.type}</td><td>${e.ref}</td>
+    <td style="font-family:var(--sans);font-size:10px;color:var(--muted)">${e.note||""}</td>
+    <td><button class="btn" style="padding:2px 8px;font-size:10px" onclick="removeEvidence('${c.id}',${i})">Remove</button></td></tr>`).join("");
+  openModal(`<div class="modalhead"><h2>${c.id} <span class="mono" style="font-size:12px;color:var(--muted)">· ${c.suspect}</span></h2>
+    <button class="cls" onclick="closeModal()">×</button></div>
+    <div class="modalbody">
+    <div style="margin-bottom:14px"><span class="pill s-${c.category==='Convicted'?'ok':c.category==='Under Investigation'?'info':'warn'}"><span class="pd"></span>${c.category}</span></div>
+    <div class="cardhead"><h3>${svgIcon('users',12)} Suspect Profile</h3></div>
+    <dl class="kvs">
+      <dt>Subject</dt><dd style="font-family:var(--sans)">${c.suspect}</dd>
+      <dt>Offence</dt><dd style="font-family:var(--sans)">${c.crime}</dd>
+      <dt>Region</dt><dd>${c.region}</dd>
+      <dt>Investigator</dt><dd style="font-family:var(--sans)">${c.investigator}</dd>
+      <dt>Court Date</dt><dd>${c.court}</dd>
+      <dt>Linked Sites</dt><dd>${c.linkedSites}</dd>
+      <dt>Progress</dt><dd>${c.progress}%</dd>
+    </dl>
+    <div class="cardhead" style="margin-top:4px"><h3>${svgIcon('search',12)} Evidence Repository</h3><span class="x">${ev.length} ITEMS · PERSISTED</span></div>
+    <table style="margin-bottom:10px"><thead><tr><th>Item</th><th>Reference</th><th>Note</th><th></th></tr></thead><tbody>
+    ${evRows||'<tr><td colspan="4" style="font-family:var(--sans);color:var(--muted)">No evidence logged yet.</td></tr>'}
+    </tbody></table>
+    <div class="btnrow"><button class="btn pri" onclick="addEvidence('${c.id}')">${svgIcon('search',12)}Add Evidence</button>
+      <button class="btn" onclick="alert('Prototype — CCTV/VMS link stub')">Link CCTV Evidence</button></div>
+    <div class="cardhead" style="margin-top:16px"><h3>${svgIcon('clock',12)} Court & Case Tracking</h3></div>
+    <div class="tl">
+      <div class="ev"><div class="et">REGISTERED</div><div class="ed">Case opened · ${c.crime}</div></div>
+      <div class="ev"><div class="et">EVIDENCE</div><div class="ed">${ev.length} items logged · ${c.linkedSites} sites linked · CCTV attached</div></div>
+      <div class="ev"><div class="et">SAPS LINKAGE</div><div class="ed">Case ref shared · ${c.region} cluster</div></div>
+      <div class="ev"><div class="et">COURT</div><div class="ed">Status: ${c.court}</div></div>
+    </div>
+    <div class="btnrow" style="margin-top:16px"><button class="btn pri">Update Status</button><button class="btn">SAPS Linkage</button></div>
+    </div>`);
+}
+
+/* ===================== ASSIGNMENT BOARD (drag-and-drop) ===================== */
+let _drag=null;
+function cardHtml(it,st){
+  const c={crit:"#ff3b3b",warn:"#ff9f1c",info:"#38bdf8"}[it.sev]||"#566175";
+  const tag=it.kind==="workorder"?'<span style="font-size:8.5px;color:var(--info)">WORK-ORDER</span>':sevPill(it.sev);
+  const emp=st.empId?empById(st.empId):null;
+  const asg=emp?`<span class="kasg"><span class="kav" style="background:${empKindColor(emp.kind)}">${empInitials(emp.name)}</span>${emp.name.split(" ")[0]}</span>`
+                :`<span style="color:var(--dim)">Unassigned</span>`;
+  return `<div class="kcard" style="--c:${c}" draggable="true"
+      ondragstart="dragStartCard(event,'${it.id}',this)" ondragend="this.classList.remove('dragging')"
+      onclick="boardItemModal('${it.id}')">
+    <div class="kt"><b>${it.id}</b>${tag}</div>
+    <div class="kty">${it.type}</div>
+    <div class="kf"><span>${it.siteName} · ${it.region}</span>${asg}</div></div>`;
+}
+function boardHtml(){
+  const items=BOARD.map(it=>({it,st:effState(it)}));
+  const strip=EMPLOYEES.filter(e=>e.status!=="Off Shift").map(e=>{
+    const n=items.filter(x=>x.st.empId===e.id).length, col=empKindColor(e.kind);
+    return `<div class="empcard" ondragover="dragOverEl(event,this)" ondragleave="this.classList.remove('drop-ok')" ondrop="dropOnEmp(event,'${e.id}',this)">
+      <div class="eh"><div class="eav" style="background:${col}">${empInitials(e.name)}</div>
+        <div><div class="enm">${e.name}</div><div class="ek">${e.kind} · ${e.region}</div></div></div>
+      <div class="emeta"><span class="pill s-${empStatusCls(e.status)}" style="padding:1px 7px"><span class="pd"></span>${e.status}</span>
+        <span class="eload">${n} assigned</span></div></div>`;
+  }).join("");
+  const cols=COLUMNS.map(([name])=>{
+    const cards=items.filter(x=>x.st.status===name);
+    return `<div class="kcol" ondragover="dragOverEl(event,this)" ondragleave="this.classList.remove('drop-ok')" ondrop="dropOnCol(event,'${name}',this)">
+      <h5>${name}<span class="kc">${cards.length}</span></h5>
+      ${cards.map(x=>cardHtml(x.it,x.st)).join("")||'<div class="empty-hint">Drop here</div>'}</div>`;
+  }).join("");
+  return `<div class="wf-strip">${strip}</div><div class="kanban">${cols}</div>`;
+}
+function dragStartCard(ev,id,el){_drag=id; el.classList.add("dragging"); ev.dataTransfer.effectAllowed="move"; try{ev.dataTransfer.setData("text/plain",id);}catch(e){}}
+function dragOverEl(ev,el){ev.preventDefault(); ev.dataTransfer.dropEffect="move"; el.classList.add("drop-ok");}
+function dropOnCol(ev,status,el){ev.preventDefault(); el.classList.remove("drop-ok"); if(!_drag)return;
+  const cur=effState(BOARD_BY[_drag]); STORE.assignments[_drag]={empId:cur.empId||null,status}; saveStore(); _drag=null; refreshBoard();}
+function dropOnEmp(ev,empId,el){ev.preventDefault(); el.classList.remove("drop-ok"); if(!_drag)return;
+  const cur=effState(BOARD_BY[_drag]); const status=cur.status==="Unassigned"?"Assigned":cur.status;
+  STORE.assignments[_drag]={empId,status}; saveStore(); _drag=null; refreshBoard();}
+function refreshBoard(){const el=document.getElementById("board"); if(el)el.innerHTML=boardHtml(); renderNav();}
+function clearAssignments(){STORE.assignments={}; saveStore();
+  if(currentPage==="dispatch") document.getElementById("main").innerHTML=PAGES.dispatch();
+  renderNav();}
+function boardItemModal(id){
+  if(_drag)return;                       // ignore click fired at end of a drag
+  const it=BOARD_BY[id]; if(!it)return;
+  if(it.kind==="incident"){ incModal(id); return; }
+  const st=effState(it), emp=st.empId?empById(st.empId):null;
+  openModal(`<div class="modalhead"><h2>${it.id} <span style="font-size:12px"><span class="pill s-info"><span class="pd"></span>WORK-ORDER</span></span></h2>
+    <button class="cls" onclick="closeModal()">×</button></div>
+    <div class="modalbody">
+    <dl class="kvs">
+      <dt>Task</dt><dd style="font-family:var(--sans)">${it.type}</dd>
+      <dt>Site</dt><dd>${it.siteName} · ${it.region}</dd>
+      <dt>Logged</dt><dd>${it.time}</dd>
+      <dt>Status</dt><dd>${st.status}</dd>
+      <dt>Assigned to</dt><dd style="font-family:var(--sans)">${emp?emp.name+" ("+emp.kind+")":"— unassigned"}</dd>
+    </dl>
+    <div class="btnrow" style="margin-top:16px"><button class="btn pri" onclick="closeModal();go('dispatch')">Open on Board</button>
+      ${it.siteId?`<button class="btn" onclick="closeModal();siteModal('${it.siteId}')">View Site</button>`:""}</div>
+    </div>`);
+}
+function empModal(id){
+  const e=empById(id); if(!e)return;
+  const items=BOARD.filter(it=>effState(it).empId===id);
+  openModal(`<div class="modalhead"><h2><span style="display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:${empKindColor(e.kind)};color:#000;font-size:10px;font-weight:700;vertical-align:middle;margin-right:8px">${empInitials(e.name)}</span>${e.name} <span class="mono" style="font-size:12px;color:var(--muted)">· ${e.id}</span></h2>
+    <button class="cls" onclick="closeModal()">×</button></div>
+    <div class="modalbody">
+    <div style="margin-bottom:14px"><span class="pill s-${empStatusCls(e.status)}"><span class="pd"></span>${e.status}</span>
+      <span class="pill s-info"><span class="pd"></span>${e.kind}</span></div>
+    <dl class="kvs">
+      <dt>Region</dt><dd>${e.region}</dd><dt>Base town</dt><dd>${e.city}</dd>
+      <dt>Shift</dt><dd>${e.shift}</dd><dt>Checked in</dt><dd>${e.checkedIn?"Yes":"No"}</dd>
+      <dt>Rating</dt><dd style="color:var(--mtn)">${svgIcon('star',11,true)} ${e.rating} / 5</dd>
+      <dt>Skills</dt><dd style="font-family:var(--sans)">${e.skills.join(", ")}</dd>
+    </dl>
+    <div class="cardhead"><h3>Assigned Work (${items.length})</h3></div>
+    ${items.length?`<div class="tl">${items.map(it=>{const st=effState(it);
+        return `<div class="ev"><div class="et">${st.status.toUpperCase()} · ${it.time}</div><div class="ed">${it.id} — ${it.type} · ${it.siteName} (${it.region})</div></div>`;}).join("")}</div>`
+      :'<div class="note">No items currently assigned. Assign from the Dispatch & Assignment board.</div>'}
+    <div class="btnrow" style="margin-top:16px"><button class="btn pri" onclick="closeModal();go('dispatch')">Open Dispatch Board</button></div>
+    </div>`);
+}
+
+/* ===================== REPORTS ===================== */
+function genReport(type){
+  const d=new Date().toISOString().slice(0,10);
+  let body="";
+  if(type==="daily"){
+    body=`<h3>Incident Summary</h3>
+    <div class="statline">
+      <div class="si"><b>${activeIncidents}</b><small>Active incidents</small></div>
+      <div class="si"><b>${criticalAlarms}</b><small>Critical alarms</small></div>
+      <div class="si"><b>${dispatches}</b><small>Dispatches</small></div>
+      <div class="si"><b>${ri(9,16)}m</b><small>Avg response</small></div>
+    </div>
+    <h3>Alarm Report</h3>
+    <table><thead><tr><th>Category</th><th>Count</th><th>Verified</th></tr></thead><tbody>
+      <tr><td>Intrusion</td><td>${ri(20,40)}</td><td>${ri(5,12)}</td></tr>
+      <tr><td>Tamper / forced entry</td><td>${ri(8,18)}</td><td>${ri(3,9)}</td></tr>
+      <tr><td>Comms / environmental</td><td>${ri(10,25)}</td><td>—</td></tr></tbody></table>
+    <h3>Fuel Exceptions</h3>
+    <ul>${SITES.filter(s=>s.fuel<25).slice(0,4).map(s=>`<li>${s.name} (${s.region}) — fuel at ${s.fuel}%, refill dispatched</li>`).join("")}</ul>
+    <h3>Response Performance</h3>
+    <ul><li>SLA compliance: ${Math.round(INCIDENTS.filter(i=>i.sla).length/INCIDENTS.length*100)}%</li>
+    <li>Non-response incidents: ${ri(1,3)} (escalated)</li>
+    <li>Fastest unit: Response24 · Unit 7 (4 min avg)</li></ul>`;
+  } else if(type==="weekly"){
+    body=`<h3>Infrastructure Attacks</h3>
+    <div class="statline">
+      <div class="si"><b>${ri(34,58)}</b><small>Total this week</small></div>
+      <div class="si"><b style="color:#ff3b3b">+8%</b><small>vs last week</small></div>
+      <div class="si"><b>${REGIONS[0]}</b><small>Worst region</small></div>
+    </div>
+    <h3>Contractor Performance</h3>
+    <table><thead><tr><th>Contractor</th><th>Jobs</th><th>Incidents</th><th>Compliance</th></tr></thead><tbody>
+    ${CONTRACTOR_DATA.slice(0,4).map(c=>`<tr><td>${c.name}</td><td>${c.jobs}</td><td>${c.incidents}</td><td>${c.compliance}%</td></tr>`).join("")}</tbody></table>
+    <h3>Investigation Progress</h3>
+    <ul><li>${CASES.filter(c=>c.category==="Convicted").length} convictions secured</li>
+    <li>${CASES.filter(c=>c.category==="Under Investigation").length} active investigations</li>
+    <li>${CASES.filter(c=>c.court.includes("2026")).length} court appearances scheduled</li></ul>
+    <h3>Site Vulnerability Analysis</h3>
+    <ul>${SITES.filter(s=>s.risk>80).slice(0,3).map(s=>`<li>${s.name} (${s.region}) — risk ${s.risk}%, ${s.vandalism} prior events</li>`).join("")}</ul>`;
+  } else {
+    body=`<h3>Loss & Financial Impact</h3>
+    <div class="statline">
+      <div class="si"><b>R ${(ri(28,46)/10).toFixed(1)}M</b><small>Est. loss avoided</small></div>
+      <div class="si"><b>R ${ri(800,1900)}K</b><small>Vandalism cost</small></div>
+      <div class="si"><b style="color:#2ecc71">−14%</b><small>YoY loss trend</small></div>
+    </div>
+    <h3>Response SLA Performance</h3>
+    <ul><li>Monthly SLA: ${ri(86,93)}%</li><li>Avg armed response: ${ri(9,13)} min</li><li>Best region: Western Cape</li></ul>
+    <h3>Conviction Success Rate</h3>
+    <div class="statline">
+      <div class="si"><b>${ri(58,74)}%</b><small>Conviction rate</small></div>
+      <div class="si"><b>${CASES.filter(c=>c.category==="Convicted").length}</b><small>Convicted</small></div>
+      <div class="si"><b>${ri(4,9)}</b><small>Syndicates disrupted</small></div>
+    </div>
+    <h3>Regional Intelligence Trends</h3>
+    <ul>${REGIONS.slice(0,4).map(r=>`<li>${r} — ${pick(["vandalism rising","theft stabilising","syndicate activity flagged","improved patrols"])}</li>`).join("")}</ul>`;
+  }
+  const titles={daily:"Daily Operational Report",weekly:"Weekly Security Report",monthly:"Monthly Executive Report"};
+  openModal(`<div class="modalhead"><h2>${titles[type]}</h2><button class="cls" onclick="closeModal()">×</button></div>
+    <div class="modalbody"><div class="report">
+    <div class="meta">MTN / NETCO · SECURITY INTELLIGENCE · GENERATED ${d} ${nowHM()} · ${currentRole.toUpperCase()}</div>
+    ${body}
+    <div class="btnrow" style="margin-top:20px"><button class="btn pri" onclick="alert('Prototype — export disabled')">${svgIcon('download',13)}Export PDF</button><button class="btn" onclick="alert('Prototype — email disabled')">${svgIcon('mail',13)}Email Distribution</button></div>
+    </div></div>`);
+}
+
+/* ===================== CLOCK ===================== */
+function tickClock(){
+  const d=new Date();
+  document.getElementById("clock").innerHTML=`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}
+    <small>${d.toDateString().toUpperCase()} · SAST</small>`;
+}
+
+/* ===================== INIT ===================== */
+function init(){
+  loadStore();   // restore saved assignments, layout & evidence
+  // role can be passed from the login page via ?role=
+  const pr=new URLSearchParams(location.search).get('role');
+  if(pr && ROLES[pr]) currentRole=pr;
+  // populate role selector
+  document.getElementById("roleSel").innerHTML=Object.keys(ROLES).map(r=>`<option ${r===currentRole?'selected':''}>${r}</option>`).join("");
+  document.getElementById("roleAva").textContent=ROLES[currentRole].init;
+  document.getElementById("roleAccess").textContent=ROLES[currentRole].access;
+  // seed alerts
+  INCIDENTS.filter(i=>i.sev==="crit").slice(0,3).forEach(i=>alertList.push({kind:'esc',title:i.id,time:i.time,
+    msg:`${i.type} at ${i.siteName} (${i.region}) — armed response dispatched`,incId:i.id}));
+  updateTop(); renderNav(); renderRight(); go(ROLES[currentRole].nav[0]);
+  tickClock(); setInterval(tickClock,1000);
+  setInterval(simTick,3800);
+}
+init();
+</script>
+</body>
+</html>
