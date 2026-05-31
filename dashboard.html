@@ -281,6 +281,23 @@ svg{display:block;overflow:visible}
 .ovtile.dragging{opacity:.4}
 .ovtile.drop-ok{box-shadow:0 0 0 2px var(--mtn)}
 .ovtile .kpi{height:100%}
+
+/* ===== GUIDED TOUR ===== */
+#tour-mask{position:fixed;inset:0;z-index:300;display:none}
+#tour-mask.on{display:block}
+#tour-hole{position:absolute;border-radius:9px;box-shadow:0 0 0 9999px rgba(4,7,11,.78);
+  border:2px solid var(--mtn);transition:left .25s,top .25s,width .25s,height .25s;pointer-events:none}
+#tour-tip{position:absolute;z-index:301;width:312px;max-width:90vw;background:var(--panel);
+  border:1px solid var(--line2);border-radius:12px;box-shadow:0 26px 70px rgba(0,0,0,.62);
+  padding:15px 16px;transition:left .2s,top .2s}
+#tour-tip h4{font-size:14px;color:#fff;margin-bottom:7px;display:flex;align-items:center;gap:8px;font-weight:700}
+#tour-tip h4 .ti{color:var(--mtn);display:inline-flex}
+#tour-tip p{font-size:12.5px;line-height:1.6;color:var(--txt)}
+#tour-tip .tnav{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:8px}
+#tour-tip .tstep{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap}
+#tour-tip .tbtns{display:flex;gap:6px}
+#tour-tip .tbtns .btn{padding:5px 11px;font-size:11px}
+.tour-pulse{position:fixed;right:0;bottom:0}
 </style>
 </head>
 <body>
@@ -503,7 +520,7 @@ function empById(id){return EMPLOYEES.find(e=>e.id===id);}
 
 /* ===================== PERSISTENCE (localStorage) ===================== */
 const STORE_KEY="mtnsi.v1";
-let STORE={assignments:{}, overviewOrder:null, caseEvidence:{}};
+let STORE={assignments:{}, overviewOrder:null, caseEvidence:{}, toursSeen:{}};
 function loadStore(){
   try{const raw=localStorage.getItem(STORE_KEY); if(raw){STORE=Object.assign(STORE,JSON.parse(raw));}}catch(e){}
 }
@@ -511,7 +528,7 @@ function saveStore(){
   try{localStorage.setItem(STORE_KEY,JSON.stringify(STORE));}catch(e){}
 }
 function resetStore(){
-  STORE={assignments:{}, overviewOrder:null, caseEvidence:{}}; saveStore();
+  STORE={assignments:{}, overviewOrder:null, caseEvidence:{}, toursSeen:{}}; saveStore();
 }
 
 /* ===================== ASSIGNMENT BOARD MODEL ===================== */
@@ -1141,8 +1158,136 @@ reports(){
 
 function head(title,sub,tag){
   return `<div class="pagehead"><div><h1>${title}</h1><div class="sub">${sub}</div></div>
-    <div class="tag">${tag}</div></div>`;
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="btn" onclick="startTour(currentPage)" title="Take a guided tour of this page">${svgIcon('eye',12)} Page guide</button>
+      <div class="tag">${tag}</div></div></div>`;
 }
+
+/* ===================== GUIDED TOUR (plain-language, zero-dependency) ===================== */
+const TOURS={
+  overview:[
+    {title:"Welcome to the SOC Command Console",body:"This is your single screen for everything happening across the MTN / Netco estate. This quick tour explains each part — click <b>Next</b> to step through, or <b>Skip</b> anytime."},
+    {sel:"#topstats",title:"Live status strip",body:"The numbers along the top update in real time: active alarms, critical incidents, sites offline, responders active, and the current Eskom load-shedding stage."},
+    {sel:"#nav",title:"Your menu",body:"Every section of the system lives here, grouped into Operations, Oversight and Intelligence. Items you don't have permission for appear locked."},
+    {sel:".roleswitch",title:"Who you are",body:"Your role decides what you can see. You can switch roles here to preview the system as a different kind of user (e.g. an Investigator or a Site Coordinator)."},
+    {sel:"#ovkpi",title:"Your key numbers — and you can rearrange them",body:"These tiles summarise the most important figures. <b>Drag any tile</b> to reorder them the way you like — your layout is remembered on this computer."},
+    {sel:"#right",title:"Alerts panel",body:"The right-hand panel always shows what needs attention: escalations, missed response targets (SLA breaches), high-risk sites, and live responder ETAs."},
+    {title:"That's the overview!",body:"Open any menu item and click <b>Page guide</b> at the top-right for a tour of that page. Everything here is a safe demo with simulated data."}
+  ],
+  response:[
+    {title:"Response Tracking",body:"This page tracks armed-response teams (Response24, BPC, SAPS) responding to incidents — so you can see help is actually on its way."},
+    {sel:"#main .grid",title:"Response at a glance",body:"Active dispatches, average arrival time, how well you're meeting the 90% response target, and any incidents nobody attended."},
+    {sel:"#main .card",title:"Live response table",body:"Each row is a responder heading to a site, with their ETA, distance, and whether they're meeting the response promise (OK or BREACH). Click a row for detail."}
+  ],
+  dispatch:[
+    {title:"Dispatch & Assignment",body:"This is where you give jobs to people. You can assign incidents and maintenance work-orders to on-site staff by simply dragging cards."},
+    {sel:"#board .wf-strip",title:"Your team",body:"These are your on-site people. <b>Drag a job card onto a person</b> to assign it to them. Each card shows how many jobs they already have."},
+    {sel:"#board .kanban",title:"The workflow board",body:"Jobs move left to right as work progresses: Unassigned → Assigned → En Route → On Scene → Resolved. <b>Drag a card between columns</b> to update its status."},
+    {sel:"#main .boardbar",title:"It saves automatically",body:"Every change is saved in this browser, so the board looks the same when you come back. Use <b>Reset board</b> to clear all assignments."}
+  ],
+  infrastructure:[
+    {title:"Infrastructure & Alarms",body:"This watches the physical security of sites — tampering, forced entry, smartlock overrides, and CCTV/alarm health."},
+    {sel:"#main .grid",title:"Alarm summary",body:"How many alarms are active, how many were verified by camera, how many were false, and which cameras or sites have gone quiet."},
+    {sel:"#main .card",title:"Tech violation log",body:"A live log of access-control events — for example a smartlock opened with no matching work reference, which may signal unauthorised access."}
+  ],
+  fuel:[
+    {title:"Fuel Intelligence",body:"Generators keep sites running during power cuts — and their fuel is a common theft target. This page detects abnormal fuel drops."},
+    {sel:"#main .grid",title:"Fuel alerts",body:"Theft alerts in the last 24 hours, sites running low, verified refills, and variances flagged for a contractor to explain."},
+    {sel:"#main .card",title:"Consumption & siphoning",body:"The charts compare expected fuel use against actual levels. A sudden gap (siphoning) is highlighted so it can be investigated."}
+  ],
+  power:[
+    {title:"Power & Environment",body:"This correlates site downtime with Eskom load-shedding and tracks generators and batteries — another frequent theft target."},
+    {sel:"#main .grid",title:"Power status",body:"Sites currently on generator, active power failures, battery banks at theft risk, and the current load-shedding stage."},
+    {sel:"#main .card",title:"Battery & outage detail",body:"See how outages track Eskom's schedule, and which battery banks are running dangerously low."}
+  ],
+  sites:[
+    {title:"Site Monitoring & Maintenance",body:"This oversees maintenance visits — making sure technicians check in, do the work safely, and close the job properly."},
+    {sel:"#main .grid",title:"Maintenance summary",body:"Active maintenance, technicians currently on site, open job cards, and any closures running late."},
+    {sel:"#main .card",title:"Live maintenance & inspection",body:"See who is on which site right now, and the pre / during / post inspection steps that keep the site secure during the visit."}
+  ],
+  workforce:[
+    {title:"Workforce & Personnel",body:"This is your directory of on-site people — technicians, armed responders, guards and investigators — and what each is working on."},
+    {sel:"#main .grid",title:"Who's available",body:"At a glance: how many are on shift, available to take a job, already deployed, or off duty."},
+    {sel:"#main .card",title:"The roster",body:"Each person shows their role, skills, current workload and rating. Click a row to see exactly what they're assigned — then assign more from the Dispatch board."}
+  ],
+  contractors:[
+    {title:"Contractor Intelligence",body:"Outside contractors do a lot of site work. This page scores them on risk and compliance, and flags or blacklists poor performers."},
+    {sel:"#main .grid",title:"Contractor summary",body:"How many contractors are active, how many are high-risk, how many are blacklisted, and the average compliance across the fleet."},
+    {sel:"#main .card",title:"Risk register",body:"Contractors ranked by risk, with their job count, linked incidents, delays and compliance — so you know who to watch."}
+  ],
+  investigations:[
+    {title:"Investigations & Case Management",body:"This manages criminal cases linked to infrastructure crime — suspects, evidence, and court progress."},
+    {sel:"#main .grid",title:"Case categories",body:"A breakdown of cases: convicted, parolees, bail suspects, repeat offenders, and those still under investigation."},
+    {sel:"#main .card",title:"Open a case to see evidence",body:"Click any case row to open it. Inside you can view and <b>add evidence items</b>, see the suspect profile, and track the court timeline. Evidence you add is saved."}
+  ],
+  risk:[
+    {title:"Risk & Prediction",body:"This looks ahead — scoring each site's risk and predicting where the next attack is most likely, so patrols can be sent before it happens."},
+    {sel:"#main .grid",title:"Risk summary",body:"The average risk score, how many attacks are predicted this week, patrols scheduled, and sites exposed to fuel theft."},
+    {sel:"#main .card",title:"Predicted attack probability",body:"Sites ranked by how likely they are to be hit next, with the main reasons driving that prediction."}
+  ],
+  gis:[
+    {title:"GIS & Mapping",body:"This is the map view — every site plotted across South Africa, coloured by status, so you can spot trouble geographically."},
+    {sel:".mapwrap",title:"The live site map",body:"Green is stable, orange at-risk, red critical, blue maintenance, grey offline. Red sites pulse. <b>Click any dot</b> to open that site's details."},
+    {sel:"#main .card:last-of-type",title:"Regional breakdown",body:"Alongside the map you can see how sites and incidents cluster by region."}
+  ],
+  reports:[
+    {title:"Reports & Analytics",body:"This generates the daily, weekly and monthly reports that leadership needs — without anyone compiling them by hand."},
+    {sel:"#main .card",title:"Generate a report",body:"Click a report type to preview it instantly. Daily covers operations, weekly covers performance, and monthly is the executive summary with financial impact."},
+    {sel:"#main .grid",title:"What each report contains",body:"These cards list exactly what goes into each report, and when it runs automatically."}
+  ]
+};
+let _tour=null,_tstep=0;
+function ensureTourDom(){
+  if(document.getElementById("tour-mask"))return;
+  const m=document.createElement("div"); m.id="tour-mask";
+  m.innerHTML='<div id="tour-hole"></div><div id="tour-tip"></div>';
+  document.body.appendChild(m);
+  window.addEventListener("resize",()=>{if(_tour)positionTour();});
+}
+function startTour(page){
+  const steps=(TOURS[page]||[]).filter(s=>!s.sel||document.querySelector(s.sel));
+  if(!steps.length)return;
+  _tour=steps; _tstep=0; ensureTourDom();
+  document.getElementById("tour-mask").classList.add("on");
+  STORE.toursSeen=STORE.toursSeen||{}; STORE.toursSeen[page]=true; saveStore();
+  showTourStep();
+}
+function showTourStep(){
+  const s=_tour[_tstep], tip=document.getElementById("tour-tip");
+  const last=_tstep===_tour.length-1;
+  tip.innerHTML=`<h4><span class="ti">${svgIcon('eye',14)}</span>${s.title}</h4><p>${s.body}</p>
+    <div class="tnav"><span class="tstep">${_tstep+1} / ${_tour.length}</span>
+    <div class="tbtns">${_tstep>0?'<button class="btn" onclick="tourPrev()">Back</button>':''}
+      <button class="btn" onclick="endTour()">Skip</button>
+      <button class="btn pri" onclick="tourNext()">${last?'Done':'Next'}</button></div></div>`;
+  positionTour();
+}
+function positionTour(){
+  const s=_tour[_tstep];
+  const mask=document.getElementById("tour-mask"), hole=document.getElementById("tour-hole"), tip=document.getElementById("tour-tip");
+  const el=s.sel?document.querySelector(s.sel):null;
+  if(el) el.scrollIntoView({block:"center",behavior:"smooth"});
+  setTimeout(()=>{
+    if(el){
+      const r=el.getBoundingClientRect(), pad=6;
+      mask.style.background="transparent"; hole.style.display="block";
+      hole.style.left=(r.left-pad)+"px"; hole.style.top=(r.top-pad)+"px";
+      hole.style.width=(r.width+pad*2)+"px"; hole.style.height=(r.height+pad*2)+"px";
+      const tw=312, th=tip.offsetHeight||170; let tl,tt;
+      if(r.bottom+th+16<window.innerHeight){ tt=r.bottom+12; tl=clampTip(r.left,tw); }
+      else if(r.top-th-16>0){ tt=r.top-th-12; tl=clampTip(r.left,tw); }
+      else { tt=Math.max(10,(window.innerHeight-th)/2); tl=Math.min(r.right+12,window.innerWidth-tw-10); }
+      tip.style.left=tl+"px"; tip.style.top=tt+"px";
+    } else {
+      mask.style.background="rgba(4,7,11,.78)"; hole.style.display="none";
+      tip.style.left=(window.innerWidth/2-156)+"px"; tip.style.top=(window.innerHeight/2-100)+"px";
+    }
+  }, el?190:0);
+}
+function clampTip(left,tw){return Math.min(Math.max(10,left),window.innerWidth-tw-10);}
+function tourNext(){ if(_tstep>=_tour.length-1){endTour();return;} _tstep++; showTourStep(); }
+function tourPrev(){ if(_tstep>0){_tstep--; showTourStep();} }
+function endTour(){ _tour=null; const m=document.getElementById("tour-mask"); if(m)m.classList.remove("on"); }
 
 /* ===================== CUSTOMIZABLE OVERVIEW (drag-to-reorder) ===================== */
 const OV_DEFAULT=["inc","alarms","disp","high","resp","compl"];
@@ -1198,10 +1343,15 @@ function renderNav(){
 }
 function go(k){
   if(!ROLES[currentRole].nav.includes(k))return;
+  endTour();
   currentPage=k; renderNav();
   document.getElementById("main").innerHTML=PAGES[k]();
   document.getElementById("main").scrollTop=0;
   if(k==="overview")renderFeed();
+  // first time a user lands on a page, offer the guided tour automatically
+  if(TOURS[k] && !(STORE.toursSeen && STORE.toursSeen[k])){
+    setTimeout(()=>{ if(currentPage===k && !_tour && !(STORE.toursSeen && STORE.toursSeen[k])) startTour(k); }, 650);
+  }
 }
 function setRole(r){
   currentRole=r;

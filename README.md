@@ -23,6 +23,9 @@ Infrastructure & Alarms · Fuel Intelligence · Power & Environment
 **Intelligence** — Risk & Prediction · GIS Mapping · Reports & Analytics
 
 ### Interactive features (built on top of the base prototype)
+- **Guided tours** — every page has a **Page guide** button (top-right) that runs a plain-language,
+  spotlight walkthrough explaining each section. The tour launches automatically the first time you
+  visit a page, so non-technical users can understand the system without training.
 - **Dispatch & Assignment board** — drag incidents / work-orders onto on-site employees, and across
   a Kanban (`Unassigned → Assigned → En Route → On Scene → Resolved`). Native HTML5 drag-and-drop.
 - **Workforce / Personnel roster** — technicians, armed responders, site guards and investigators
@@ -30,8 +33,30 @@ Infrastructure & Alarms · Fuel Intelligence · Power & Environment
 - **Evidence & case management** — per-case evidence repository, CCTV evidence linking, suspect
   profile and court tracking.
 - **Customizable Overview** — drag to reorder the KPI tiles; layout is remembered.
-- **Persistence** — assignments, evidence and layout are saved to the browser (`localStorage`), so
-  the demo survives a refresh. Clearing site data resets to the seeded demo state.
+- **Persistence** — assignments, evidence, tour progress and layout are saved to the browser
+  (`localStorage`), so the demo survives a refresh. Clearing site data resets the seeded demo state.
+
+## Framework coverage
+
+Every module in the *Security Intelligence Dashboard Framework* maps to a page:
+
+| Framework section | Page |
+| --- | --- |
+| Executive Dashboard Overview | Executive Overview |
+| A. External Security Monitoring (Response24 / BPC / SAPS) | Response Tracking |
+| B.1 Fuel Monitoring Intelligence | Fuel Intelligence |
+| B.2 Infrastructure Protection · B.3 Tech Violation · B.4 Alarm & Surveillance | Infrastructure & Alarms |
+| C. Site Operations & Maintenance Oversight | Site Monitoring |
+| D. Contractor Intelligence & Compliance | Contractor Intel |
+| E. Investigation & Intelligence Case Management | Investigations (+ evidence repository) |
+| F. Power & Environmental Monitoring | Power & Environment |
+| G. Risk Mitigation & Predictive Intelligence | Risk & Prediction |
+| H. GIS & Mapping Intelligence | GIS Mapping |
+| I. Reporting & Analytics Centre | Reports & Analytics |
+| Work assignment to on-site personnel | **Dispatch & Assignment** · **Workforce** (new) |
+
+The proposed layout (top bar · left menu · main screen · right panel) and all seven user roles from
+section 4 of the framework are implemented.
 
 ## Roles
 
