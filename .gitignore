@@ -12,3 +12,5 @@ desktop.ini
 
 # Claude Code local tooling
 .claude/
+
+dashboard.app-backup.html
